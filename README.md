@@ -20,6 +20,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `open-requests` | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | `empty-catch` | An empty catch block that silently ignores an exception |
 | `error-stacktrace` | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
+| `show-sql` | `spring.jpa.show-sql=true`, which prints SQL statements to the console |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

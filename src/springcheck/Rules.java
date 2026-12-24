@@ -14,6 +14,7 @@ public class Rules {
                 new SystemOutRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
-                new ErrorStacktraceRule());
+                new ErrorStacktraceRule(),
+                new ShowSqlRule());
     }
 }
