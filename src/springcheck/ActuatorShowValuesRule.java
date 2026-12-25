@@ -1,23 +1,29 @@
 package springcheck;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Flags actuator env/configprops endpoints configured to show the values of
- * secrets to everyone, for example
- * {@code management.endpoint.env.show-values=ALWAYS}. The endpoints mask
- * sensitive values by default; {@code ALWAYS} prints passwords and tokens in
- * plain text to anyone who can reach the endpoint. {@code WHEN_AUTHORIZED}
- * and {@code NEVER} are not flagged.
+ * Flags the actuator env and configprops endpoints when they are configured
+ * to show the values of secrets to everyone, for example
+ * {@code management.endpoint.env.show-values=ALWAYS}. These endpoints mask
+ * sensitive values by default, so passwords and tokens stay hidden unless
+ * someone turns masking off. {@code when_authorized} and {@code never} are
+ * not flagged.
  */
 public final class ActuatorShowValuesRule implements Rule {
 
-    private static final Pattern PROPERTIES = Pattern.compile(
-            "(?im)^[ \\t]*management\\.endpoint\\.(?:env|configprops)\\.show-?values[ \\t]*[=:][ \\t]*[\"']?always\\b");
-    private static final Pattern YAML = Pattern.compile(
-            "(?im)^[ \\t]*(?:(?:(?:management\\.)?endpoint\\.)?(?:env|configprops)\\.)?show-?values[ \\t]*:[ \\t]*[\"']?always\\b");
+    private static final Pattern PROPERTY = setting(
+            "management\\.endpoint\\.(?:env|configprops)\\.show-?values");
+    private static final Pattern YAML = setting(
+            "(?:(?:(?:management\\.)?endpoint\\.)?(?:env|configprops)\\.)?show-?values");
+
+    private static Pattern setting(String name) {
+        return Pattern.compile(
+                "(?i)^\\s*" + name + "\\s*[=:]\\s*[\"']?always\\s*(?:#.*)?$");
+    }
 
     @Override
     public String id() {
@@ -25,28 +31,31 @@ public final class ActuatorShowValuesRule implements Rule {
     }
 
     @Override
-    public String title() {
+    public String summary() {
         return "Actuator shows the values of secrets";
     }
 
     @Override
-    public Severity severity() {
-        return Severity.WARNING;
+    public boolean checks(Path file) {
+        String name = file.getFileName().toString().toLowerCase();
+        String path = file.toString().replace('\\', '/').toLowerCase();
+        return (name.startsWith("application") || name.startsWith("bootstrap"))
+                && (name.endsWith(".properties") || name.endsWith(".yml") || name.endsWith(".yaml"))
+                && !path.contains("src/test/");
     }
 
     @Override
-    public List<Finding> check(Path file, String text) {
-        String name = file.getFileName().toString().toLowerCase();
-        if (name.endsWith(".properties")) {
-            return Lines.findAll(file, text, PROPERTIES, id(), severity(),
-                    "This prints the values of secrets in plain text to anyone who can reach the endpoint. "
-                            + "Remove it, or use when_authorized only if the endpoint is secured.");
+    public List<Problem> run(Path file, List<String> lines) {
+        boolean yaml = file.toString().toLowerCase().endsWith(".yml")
+                || file.toString().toLowerCase().endsWith(".yaml");
+        List<Problem> problems = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            if ((yaml ? YAML : PROPERTY).matcher(lines.get(i)).matches()) {
+                problems.add(new Problem(id(), file, i + 1,
+                        "This prints the values of secrets in plain text to anyone who can reach the endpoint. "
+                                + "Use never, or when_authorized only if the endpoint is secured."));
+            }
         }
-        if (name.endsWith(".yml") || name.endsWith(".yaml")) {
-            return Lines.findAll(file, text, YAML, id(), severity(),
-                    "This prints the values of secrets in plain text to anyone who can reach the endpoint. "
-                            + "Remove it, or use when_authorized only if the endpoint is secured.");
-        }
-        return List.of();
+        return problems;
     }
 }
