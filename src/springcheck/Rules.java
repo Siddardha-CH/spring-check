@@ -25,6 +25,7 @@ public class Rules {
                 new EagerCollectionRule(),
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
-                new DatabaseWithoutSslRule());
+                new DatabaseWithoutSslRule(),
+                new DebugLoggingRule());
     }
 }

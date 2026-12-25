@@ -46,6 +46,7 @@ public class Tests {
         eagerCollection();
         objectMapperInMethod();
         openInView();
+        debugLogging();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -720,6 +721,20 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+private static void debugLogging() {
+        Rule rule = new DebugLoggingRule();
+        String file = "src/main/resources/application.properties";
+        finds("root debug", rule, file, "logging.level.root=DEBUG", 1);
+        finds("root trace lower case", rule, file, "logging.level.root=trace", 1);
+        finds("root debug with spaces", rule, file, "logging.level.root = Debug", 1);
+        findsNothing("root info", rule, file, "logging.level.root=INFO");
+        findsNothing("package debug", rule, file, "logging.level.com.example=DEBUG");
+        findsNothing("commented root debug", rule, file, "# logging.level.root=DEBUG");
+        same("checks properties", true, rule.checks(file));
+        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void eagerCollection() {
