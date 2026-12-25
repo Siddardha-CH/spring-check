@@ -48,6 +48,7 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         debugLogging();
+        dataOnEntity();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -811,6 +812,16 @@ private static void debugLogging() {
                 registeredNames.size(), names.size());
     }
     
+    private static void dataOnEntity() {
+        Rule rule = new DataOnEntityRule();
+        String file = "src/main/java/Order.java";
+        finds("data on entity", rule, file, "@Data\n@Entity\npublic class Order {", 1);
+        finds("data after entity", rule, file, "@Entity\n@Data\npublic class Order {", 2);
+        findsNothing("getter and setter on entity", rule, file, "@Getter\n@Setter\n@Entity\npublic class Order {");
+        findsNothing("data without entity", rule, file, "@Data\npublic class OrderDto {");
+        same("skips test files", false, rule.checks("src/test/java/Order.java"));
+    }
+
     private static void readmeListsEveryRule() throws IOException {
         List<String> tableRules = Files.readAllLines(Path.of("README.md")).stream()
                 .filter(line -> line.startsWith("| `") || line.startsWith("| [`"))
