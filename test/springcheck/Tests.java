@@ -47,6 +47,7 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         debugLogging();
+        unlimitedUpload();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -734,6 +735,18 @@ private static void debugLogging() {
         findsNothing("commented root debug", rule, file, "# logging.level.root=DEBUG");
         same("checks properties", true, rule.checks(file));
         same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void unlimitedUpload() {
+        Rule rule = new UnlimitedUploadRule();
+        String file = "src/main/resources/application.properties";
+        finds("unlimited file size", rule, file, "spring.servlet.multipart.max-file-size=-1", 1);
+        finds("unlimited request size with spaces", rule, file, "spring.servlet.multipart.max-request-size = -1", 1);
+        findsNothing("file size limit", rule, file, "spring.servlet.multipart.max-file-size=10MB");
+        findsNothing("request size limit", rule, file, "spring.servlet.multipart.max-request-size=20MB");
+        findsNothing("commented unlimited", rule, file, "# spring.servlet.multipart.max-file-size=-1");
+        same("checks properties", true, rule.checks(file));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
