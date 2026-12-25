@@ -28,6 +28,7 @@ public class Rules {
                 new OpenInViewRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
-                new DataOnEntityRule());
+                new DataOnEntityRule(),
+                new StaticDateFormatRule());
     }
 }
