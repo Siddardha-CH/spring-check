@@ -22,6 +22,7 @@ public class Rules {
                 new TransactionalSelfCallRule(),
                 new H2ConsoleRule(),
                 new ActuatorShowValuesRule(),
-                new EagerCollectionRule());
+                new EagerCollectionRule(),
+                new ObjectMapperInMethodRule());
     }
 }
