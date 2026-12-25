@@ -100,6 +100,12 @@ To list all available rules in alphabetical order without scanning any files:
 java -cp out springcheck.Main --list-rules
 ```
 
+To print the version without scanning any files:
+
+```bash
+java -cp out springcheck.Main --version
+```
+
 ## JSON output
 
 Add `--format json` to print the problems as one JSON array, for editors and scripts:
