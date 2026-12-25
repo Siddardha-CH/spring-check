@@ -44,6 +44,7 @@ public class Tests {
         actuatorShowValues();
         eagerCollection();
         objectMapperInMethod();
+        openInView();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -686,6 +687,23 @@ public class Tests {
         same("checks yaml", true, rule.checks(yaml));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips java files", false, rule.checks("src/main/java/App.java"));
+    }
+
+    private static void openInView() {
+        Rule rule = new OpenInViewRule();
+        String file = "src/main/resources/application.properties";
+        finds("open in view in properties", rule, file, "spring.jpa.open-in-view=true", 1);
+        finds("open in view in nested yaml", rule, "application.yml",
+                "spring:\n  jpa:\n    open-in-view: true", 3);
+        finds("open in view on one yaml line", rule, "application-prod.yaml",
+                "spring.jpa.open-in-view: \"true\" # todo", 1);
+        findsNothing("open in view off", rule, file, "spring.jpa.open-in-view=false");
+        findsNothing("open in view off in yaml", rule, "application.yml", "    open-in-view: false");
+        findsNothing("commented open in view", rule, file, "#spring.jpa.open-in-view=true");
+        findsNothing("other jpa setting", rule, file, "spring.jpa.show-sql=true");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void eagerCollection() {

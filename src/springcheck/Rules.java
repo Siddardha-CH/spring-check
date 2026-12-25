@@ -23,6 +23,7 @@ public class Rules {
                 new H2ConsoleRule(),
                 new ActuatorShowValuesRule(),
                 new EagerCollectionRule(),
-                new ObjectMapperInMethodRule());
+                new ObjectMapperInMethodRule(),
+                new OpenInViewRule());
     }
 }
