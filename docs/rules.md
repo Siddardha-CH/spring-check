@@ -357,3 +357,21 @@ spring.h2.console.enabled=false
 ```
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
+
+## open-in-view
+
+`spring.jpa.open-in-view=true` keeps a database connection open for the whole web request, including while the view or JSON is written. Under load this runs out of connections, and lazy loading in the view hides slow queries. Spring Boot even logs a warning about it.
+
+**Before**
+
+```properties
+spring.jpa.open-in-view=true
+```
+
+**After**
+
+```properties
+spring.jpa.open-in-view=false
+```
+
+Fetch what the view needs in the service layer instead of letting the view trigger lazy queries. This rule checks `.properties`, `.yml` and `.yaml` settings files.
