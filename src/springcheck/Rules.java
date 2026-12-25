@@ -17,6 +17,7 @@ public class Rules {
                 new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
                 new PrintStackTraceRule(),
+                new ExceptionWithoutCauseRule(),
                 new SqlConcatenationRule(),
                 new TransactionalSelfCallRule(),
                 new H2ConsoleRule(),

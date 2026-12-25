@@ -37,6 +37,7 @@ public class Tests {
         readmeListsEveryRule();
         errorStacktrace();
         printStackTrace();
+        exceptionWithoutCause();
         sqlConcatenation();
         transactionalSelfCall();
         h2Console();
@@ -182,6 +183,22 @@ public class Tests {
         findsNothing("method name without dot", rule, file, "private void printStackTrace() {}");
         same("skips test java files", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void exceptionWithoutCause() {
+        Rule rule = new ExceptionWithoutCauseRule();
+        String file = "src/main/java/OrderService.java";
+        finds("message without cause", rule, file,
+                "} catch (IOException e) {\n    throw new IllegalStateException(e.getMessage());\n}", 2);
+        finds("qualified type and spaces", rule, file,
+                "throw new java.lang.RuntimeException( ex.getMessage() );", 1);
+        findsNothing("message and cause", rule, file, "throw new IllegalStateException(e.getMessage(), e);");
+        findsNothing("context and cause", rule, file, "throw new IllegalStateException(\"Could not read the file\", e);");
+        findsNothing("cause alone", rule, file, "throw new RuntimeException(e);");
+        findsNothing("comment", rule, file, "// throw new RuntimeException(e.getMessage());");
+        findsNothing("string", rule, file, "String example = \"throw new RuntimeException(e.getMessage());\";");
+        same("skips tests", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips other file types", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void sqlConcatenation() {

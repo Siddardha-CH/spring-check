@@ -268,6 +268,20 @@ try {
 
 Use the exception as the final logger argument so the stack trace is retained in server logs, and propagate the failure if the caller must know about it.
 
+## exception-without-cause
+
+Wrapping an exception with just its message discards the original cause. Pass the caught exception to a constructor that accepts a cause so the stack trace includes the original failure.
+
+```java
+// Before
+throw new IllegalStateException(e.getMessage());
+
+// After
+throw new IllegalStateException("Could not read the file", e);
+```
+
+This line-based check looks for a single argument of the form `e.getMessage()` outside `src/test/`. It does not resolve types or match calls split across lines.
+
 ## sql-concatenation
 
 Adding a value to a SQL string lets the value change the query, so a user can read or change rows they should not reach.

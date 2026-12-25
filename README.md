@@ -23,6 +23,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 | [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |
 | `eager-collection` | `fetch = FetchType.EAGER` on a `@OneToMany` or `@ManyToMany` collection, loaded on every read |
+| [`exception-without-cause`](docs/rules.md#exception-without-cause) | Throwing a new exception with only `e.getMessage()` loses the original stack trace |
 | [`sql-concatenation`](docs/rules.md#sql-concatenation) | SQL built by adding a value to a string in the first argument of a call such as `queryForList` or `createQuery`, which lets user input change the query. A constant such as `TABLE_NAME` is flagged too. Not checked: calls that span several lines (including text blocks), and SQL built in a variable before the call |
 | [`transactional-self-call`](docs/rules.md#transactional-self-call) | A `@Transactional` method called from inside its own class (`save(x)` or `this.save(x)`), which skips the proxy so no transaction starts. Misses calls when the name is overloaded or declared in two classes in one file, since it skips those names |
 | [`h2-console`](docs/rules.md#h2-console) | `spring.h2.console.enabled=true`, which serves a web page that can run any SQL on the database |
