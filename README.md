@@ -19,6 +19,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`system-out`](docs/rules.md#system-out) | `System.out.println` instead of a logger |
 | [`open-requests`](docs/rules.md#open-requests) | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | [`empty-catch`](docs/rules.md#empty-catch) | An empty catch block that silently ignores an exception |
+| `catch-throwable` | `catch (Throwable t)`, which also catches `OutOfMemoryError` and `StackOverflowError` |
 | `plain-text-passwords` | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
 | [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 | [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |

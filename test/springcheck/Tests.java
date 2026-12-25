@@ -32,6 +32,7 @@ public class Tests {
         arguments();
         countByRule();
         emptyCatch();
+        catchThrowable();
         openRequests();
         plainTextPasswords();
         listRules();
@@ -649,6 +650,18 @@ public class Tests {
         findsNothing("commented catch", rule, file,
                 "// catch (Exception e) {}");
 
+    }
+
+    private static void catchThrowable() {
+        Rule rule = new CatchThrowableRule();
+        String file = "src/main/java/UserService.java";
+
+        finds("catch Throwable", rule, file, "} catch (Throwable t) {", 1);
+        finds("catch final Throwable", rule, file, "catch (final Throwable e) {", 1);
+        findsNothing("catch Exception", rule, file, "} catch (Exception e) {");
+        findsNothing("commented catch Throwable", rule, file, "// catch (Throwable t)");
+        findsNothing("custom Throwable-named type", rule, file, "} catch (MyThrowable t) {");
+        same("skips test files", false, rule.checks("src/test/java/UserServiceTest.java"));
     }
 
     private static void openRequests() {
