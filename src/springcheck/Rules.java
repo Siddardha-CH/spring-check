@@ -29,6 +29,7 @@ public class Rules {
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
-                new ShowSqlRule());
+                new ShowSqlRule(),
+                new StaticDateFormatRule());
     }
 }
