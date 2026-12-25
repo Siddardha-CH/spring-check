@@ -20,6 +20,7 @@ public class Rules {
                 new SqlConcatenationRule(),
                 new TransactionalSelfCallRule(),
                 new H2ConsoleRule(),
-                new EagerCollectionRule());
+                new EagerCollectionRule(),
+                new DebugLoggingRule());
     }
 }

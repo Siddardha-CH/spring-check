@@ -41,6 +41,7 @@ public class Tests {
         transactionalSelfCall();
         h2Console();
         eagerCollection();
+        debugLogging();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -640,6 +641,20 @@ public class Tests {
         findsNothing("console disabled", rule, file, "spring.h2.console.enabled=false");
         findsNothing("commented console", rule, file, "# spring.h2.console.enabled=true");
         findsNothing("other h2 setting", rule, file, "spring.h2.console.path=/h2-console");
+        same("checks properties", true, rule.checks(file));
+        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void debugLogging() {
+        Rule rule = new DebugLoggingRule();
+        String file = "src/main/resources/application.properties";
+        finds("root debug", rule, file, "logging.level.root=DEBUG", 1);
+        finds("root trace lower case", rule, file, "logging.level.root=trace", 1);
+        finds("root debug with spaces", rule, file, "logging.level.root = Debug", 1);
+        findsNothing("root info", rule, file, "logging.level.root=INFO");
+        findsNothing("package debug", rule, file, "logging.level.com.example=DEBUG");
+        findsNothing("commented root debug", rule, file, "# logging.level.root=DEBUG");
         same("checks properties", true, rule.checks(file));
         same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
