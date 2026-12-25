@@ -24,6 +24,7 @@ public class Rules {
                 new ActuatorShowValuesRule(),
                 new EagerCollectionRule(),
                 new ObjectMapperInMethodRule(),
-                new OpenInViewRule());
+                new OpenInViewRule(),
+                new DatabaseWithoutSslRule());
     }
 }

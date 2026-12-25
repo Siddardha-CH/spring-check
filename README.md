@@ -30,6 +30,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`h2-console`](docs/rules.md#h2-console) | `spring.h2.console.enabled=true`, which serves a web page that can run any SQL on the database |
 | [`actuator-show-values`](docs/rules.md#actuator-show-values) | Actuator `env` or `configprops` set to show the values of secrets to everyone |
 | [`open-in-view`](docs/rules.md#open-in-view) | `spring.jpa.open-in-view=true`, which keeps a database connection open for the whole web request |
+| [`database-without-ssl`](docs/rules.md#database-without-ssl) | A database URL with SSL turned off (`ssl=false` or `sslmode=disable`), so traffic to the database is not encrypted |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

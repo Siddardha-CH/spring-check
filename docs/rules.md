@@ -408,3 +408,22 @@ spring.jpa.open-in-view=false
 ```
 
 Fetch what the view needs in the service layer instead of letting the view trigger lazy queries. This rule checks `.properties`, `.yml` and `.yaml` settings files.
+
+## database-without-ssl
+
+Turning SSL off in the database URL sends queries and results over the network without encryption, so anyone who can observe that traffic can read it.
+
+**Before**
+
+```properties
+spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=disable
+```
+
+**After**
+
+```properties
+spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
+```
+
+Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
+The same check applies to `application.yml` and `application.yaml`.
