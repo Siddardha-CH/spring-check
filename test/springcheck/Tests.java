@@ -21,7 +21,8 @@ public class Tests {
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
-        systemOut();
+        systemOut();       
+        databaseWithoutSsl();
         skipsBuildFolders();
         inlineIgnore();
         projectConfig();
@@ -302,6 +303,21 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void databaseWithoutSsl() {
+        Rule rule = new DatabaseWithoutSslRule();
+        String file = "src/main/resources/application.properties";
+        finds("useSSL=false", rule, file, "spring.datasource.url=jdbc:mysql://db.example.com:3306/app?useSSL=false", 1);
+        finds("sslmode=disable", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=disable", 1);
+        finds("yaml url", rule, "src/main/resources/application.yml", "spring:\n  datasource:\n    url: jdbc:postgresql://db.example.com/app?ssl=false", 3);
+        findsNothing("ssl on", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com/app?sslmode=require");
+        findsNothing("no ssl setting", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com/app");
+        findsNothing("localhost", rule, file, "spring.datasource.url=jdbc:postgresql://localhost:5432/app?sslmode=disable");
+        findsNothing("127.0.0.1", rule, file, "spring.datasource.url=jdbc:mysql://127.0.0.1:3306/app?useSSL=false");
+        findsNothing("comment", rule, file, "# spring.datasource.url=jdbc:mysql://db.example.com/app?useSSL=false");
+        same("checks application yaml", true, rule.checks("src/main/resources/application.yml"));
+        same("skips test config", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void skipsBuildFolders() throws IOException {
