@@ -268,6 +268,20 @@ try {
 
 Use the exception as the final logger argument so the stack trace is retained in server logs, and propagate the failure if the caller must know about it.
 
+## exception-without-cause
+
+Wrapping an exception with just its message discards the original cause. Pass the caught exception to a constructor that accepts a cause so the stack trace includes the original failure.
+
+```java
+// Before
+throw new IllegalStateException(e.getMessage());
+
+// After
+throw new IllegalStateException("Could not read the file", e);
+```
+
+This line-based check looks for a single argument of the form `e.getMessage()` outside `src/test/`. It does not resolve types or match calls split across lines.
+
 ## sql-concatenation
 
 Adding a value to a SQL string lets the value change the query, so a user can read or change rows they should not reach.
@@ -357,6 +371,25 @@ spring.h2.console.enabled=false
 ```
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
+
+## actuator-show-values
+
+The actuator `env` and `configprops` endpoints mask sensitive values by default. Setting `show-values` to `ALWAYS` prints passwords and tokens in plain text to anyone who can reach the endpoint.
+
+**Before**
+
+```properties
+management.endpoint.env.show-values=ALWAYS
+```
+
+**After**
+
+```properties
+management.endpoint.env.show-values=WHEN_AUTHORIZED
+```
+
+Use `WHEN_AUTHORIZED` only if the endpoint is secured, or remove the setting so values stay masked. The same applies to `management.endpoint.configprops.show-values`.
+This rule only flags `ALWAYS`; `WHEN_AUTHORIZED` and `NEVER` are not flagged.
 
 ## open-in-view
 
