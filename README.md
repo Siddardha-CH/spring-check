@@ -32,6 +32,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`open-in-view`](docs/rules.md#open-in-view) | `spring.jpa.open-in-view=true`, which keeps a database connection open for the whole web request |
 | [`database-without-ssl`](docs/rules.md#database-without-ssl) | A database URL with SSL turned off (`ssl=false` or `sslmode=disable`), so traffic to the database is not encrypted |
 | `debug-logging` | `logging.level.root=DEBUG` or `TRACE`, which floods the logs in production |
+| `data-on-entity` | Lombok `@Data` on an `@Entity`, so equals, hashCode and toString use every field and can load lazy collections or loop forever |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
