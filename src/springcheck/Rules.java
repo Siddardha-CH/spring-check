@@ -17,10 +17,14 @@ public class Rules {
                 new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
                 new PrintStackTraceRule(),
+                new ExceptionWithoutCauseRule(),
                 new SqlConcatenationRule(),
                 new TransactionalSelfCallRule(),
                 new H2ConsoleRule(),
-                new DatabaseWithoutSslRule(),
-                new EagerCollectionRule());
+                new ActuatorShowValuesRule(),
+                new EagerCollectionRule(),
+                new ObjectMapperInMethodRule(),
+                new OpenInViewRule(),
+                new DatabaseWithoutSslRule());
     }
 }

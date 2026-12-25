@@ -38,10 +38,14 @@ public class Tests {
         readmeListsEveryRule();
         errorStacktrace();
         printStackTrace();
+        exceptionWithoutCause();
         sqlConcatenation();
         transactionalSelfCall();
         h2Console();
+        actuatorShowValues();
         eagerCollection();
+        objectMapperInMethod();
+        openInView();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -183,6 +187,22 @@ public class Tests {
         findsNothing("method name without dot", rule, file, "private void printStackTrace() {}");
         same("skips test java files", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void exceptionWithoutCause() {
+        Rule rule = new ExceptionWithoutCauseRule();
+        String file = "src/main/java/OrderService.java";
+        finds("message without cause", rule, file,
+                "} catch (IOException e) {\n    throw new IllegalStateException(e.getMessage());\n}", 2);
+        finds("qualified type and spaces", rule, file,
+                "throw new java.lang.RuntimeException( ex.getMessage() );", 1);
+        findsNothing("message and cause", rule, file, "throw new IllegalStateException(e.getMessage(), e);");
+        findsNothing("context and cause", rule, file, "throw new IllegalStateException(\"Could not read the file\", e);");
+        findsNothing("cause alone", rule, file, "throw new RuntimeException(e);");
+        findsNothing("comment", rule, file, "// throw new RuntimeException(e.getMessage());");
+        findsNothing("string", rule, file, "String example = \"throw new RuntimeException(e.getMessage());\";");
+        same("skips tests", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips other file types", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void sqlConcatenation() {
@@ -661,6 +681,47 @@ public class Tests {
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
+    private static void actuatorShowValues() {
+        Rule rule = new ActuatorShowValuesRule();
+        String properties = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
+        finds("env show-values always", rule, properties,
+                "management.endpoint.env.show-values=ALWAYS", 1);
+        finds("configprops show-values always", rule, properties,
+                "management.endpoint.configprops.show-values=always", 1);
+        finds("env show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: always", 4);
+        finds("configprops show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    configprops:\n      show-values: ALWAYS", 4);
+        findsNothing("env show-values when authorized", rule, properties,
+                "management.endpoint.env.show-values=WHEN_AUTHORIZED");
+        findsNothing("configprops show-values never", rule, properties,
+                "management.endpoint.configprops.show-values=never");
+        findsNothing("yaml show-values when authorized", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: when_authorized");
+        same("checks properties", true, rule.checks(properties));
+        same("checks yaml", true, rule.checks(yaml));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/App.java"));
+    }
+
+    private static void openInView() {
+        Rule rule = new OpenInViewRule();
+        String file = "src/main/resources/application.properties";
+        finds("open in view in properties", rule, file, "spring.jpa.open-in-view=true", 1);
+        finds("open in view in nested yaml", rule, "application.yml",
+                "spring:\n  jpa:\n    open-in-view: true", 3);
+        finds("open in view on one yaml line", rule, "application-prod.yaml",
+                "spring.jpa.open-in-view: \"true\" # todo", 1);
+        findsNothing("open in view off", rule, file, "spring.jpa.open-in-view=false");
+        findsNothing("open in view off in yaml", rule, "application.yml", "    open-in-view: false");
+        findsNothing("commented open in view", rule, file, "#spring.jpa.open-in-view=true");
+        findsNothing("other jpa setting", rule, file, "spring.jpa.show-sql=true");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
     private static void eagerCollection() {
         Rule rule = new EagerCollectionRule();
         String file = "src/main/java/Order.java";
@@ -684,6 +745,25 @@ public class Tests {
                 "String note = \"@OneToMany(fetch = FetchType.EAGER)\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/OrderTest.java"));
+    }
+
+    private static void objectMapperInMethod() {
+        Rule rule = new ObjectMapperInMethodRule();
+        String file = "src/main/java/OrderService.java";
+        finds("new mapper in method", rule, file,
+                "public Order read(String json) throws Exception {\n        return new ObjectMapper().readValue(json, Order.class);\n    }", 2);
+        finds("local variable in method", rule, file,
+                "    void save() {\n        ObjectMapper mapper = new ObjectMapper();\n    }", 2);
+        findsNothing("static final field", rule, file,
+                "    private static final ObjectMapper MAPPER = new ObjectMapper();");
+        findsNothing("instance field", rule, file,
+                "    private final ObjectMapper mapper = new ObjectMapper();");
+        findsNothing("injected bean", rule, file,
+                "    public OrderService(ObjectMapper mapper) {\n        this.mapper = mapper;\n    }");
+        findsNothing("comment", rule, file, "        // new ObjectMapper() would be slow here");
+        findsNothing("string", rule, file, "        String note = \"new ObjectMapper()\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/OrderServiceTest.java"));
     }
 
     private static void listRules() {
