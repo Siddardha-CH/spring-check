@@ -49,6 +49,7 @@ public class Tests {
         openInView();
         debugLogging();
         dataOnEntity();
+        staticDateFormat();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -820,6 +821,36 @@ private static void debugLogging() {
         findsNothing("getter and setter on entity", rule, file, "@Getter\n@Setter\n@Entity\npublic class Order {");
         findsNothing("data without entity", rule, file, "@Data\npublic class OrderDto {");
         same("skips test files", false, rule.checks("src/test/java/Order.java"));
+    }
+
+    private static void staticDateFormat() {
+        Rule rule = new StaticDateFormatRule();
+        String file = "src/main/java/DateUtils.java";
+        finds("private static final SimpleDateFormat", rule, file,
+                "private static final SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        finds("static DateFormat", rule, file,
+                "static DateFormat format = new SimpleDateFormat(\"dd/MM\");", 1);
+        finds("final static order", rule, file,
+                "private final static SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        finds("fully qualified type", rule, file,
+                "public static final java.text.SimpleDateFormat FORMAT = new java.text.SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        findsNothing("instance field", rule, file,
+                "private final SimpleDateFormat format = new SimpleDateFormat(\"yyyy-MM-dd\");");
+        findsNothing("DateTimeFormatter", rule, file,
+                "private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern(\"yyyy-MM-dd\");");
+        findsNothing("ThreadLocal wrapper", rule, file,
+                "private static final ThreadLocal<SimpleDateFormat> FORMAT = new ThreadLocal<>();");
+        findsNothing("static factory method", rule, file,
+                "static SimpleDateFormat newFormat() { return new SimpleDateFormat(\"yyyy-MM-dd\"); }");
+        findsNothing("comment", rule, file,
+                "// private static final SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");");
+        findsNothing("string", rule, file,
+                "String note = \"static SimpleDateFormat format = null;\";");
+        same("suggests DateTimeFormatter", true,
+                rule.run(file, List.of("static SimpleDateFormat format = new SimpleDateFormat(\"yyyy-MM-dd\");"))
+                        .get(0).message().contains("DateTimeFormatter"));
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
