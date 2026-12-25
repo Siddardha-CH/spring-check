@@ -45,7 +45,7 @@ public class ActuatorShowValuesRule implements Rule {
         List<Problem> problems = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             if ((yaml ? YAML : PROPERTY).matcher(lines.get(i)).matches()) {
-                problems.add(new Problem(name(), i + 1,
+                problems.add(new Problem(path, i + 1, name(),
                         "This prints the values of secrets in plain text to anyone who can reach the endpoint. "
                                 + "Use never, or when_authorized only if the endpoint is secured."));
             }
