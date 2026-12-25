@@ -1,6 +1,5 @@
 package springcheck;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -13,7 +12,7 @@ import java.util.regex.Pattern;
  * someone turns masking off. {@code when_authorized} and {@code never} are
  * not flagged.
  */
-public final class ActuatorShowValuesRule implements Rule {
+public class ActuatorShowValuesRule implements Rule {
 
     private static final Pattern PROPERTY = setting(
             "management\\.endpoint\\.(?:env|configprops)\\.show-?values");
@@ -26,32 +25,27 @@ public final class ActuatorShowValuesRule implements Rule {
     }
 
     @Override
-    public String id() {
+    public String name() {
         return "actuator-show-values";
     }
 
     @Override
-    public String summary() {
-        return "Actuator shows the values of secrets";
+    public boolean checks(String path) {
+        String lower = path.toLowerCase();
+        String file = lower.substring(lower.lastIndexOf('/') + 1);
+        return (file.startsWith("application") || file.startsWith("bootstrap"))
+                && (file.endsWith(".properties") || file.endsWith(".yml") || file.endsWith(".yaml"))
+                && !lower.contains("src/test/");
     }
 
     @Override
-    public boolean checks(Path file) {
-        String name = file.getFileName().toString().toLowerCase();
-        String path = file.toString().replace('\\', '/').toLowerCase();
-        return (name.startsWith("application") || name.startsWith("bootstrap"))
-                && (name.endsWith(".properties") || name.endsWith(".yml") || name.endsWith(".yaml"))
-                && !path.contains("src/test/");
-    }
-
-    @Override
-    public List<Problem> run(Path file, List<String> lines) {
-        boolean yaml = file.toString().toLowerCase().endsWith(".yml")
-                || file.toString().toLowerCase().endsWith(".yaml");
+    public List<Problem> run(String path, List<String> lines) {
+        String lower = path.toLowerCase();
+        boolean yaml = lower.endsWith(".yml") || lower.endsWith(".yaml");
         List<Problem> problems = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             if ((yaml ? YAML : PROPERTY).matcher(lines.get(i)).matches()) {
-                problems.add(new Problem(id(), file, i + 1,
+                problems.add(new Problem(name(), i + 1,
                         "This prints the values of secrets in plain text to anyone who can reach the endpoint. "
                                 + "Use never, or when_authorized only if the endpoint is secured."));
             }
