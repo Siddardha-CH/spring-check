@@ -41,6 +41,7 @@ public class Tests {
         sqlConcatenation();
         transactionalSelfCall();
         h2Console();
+        actuatorShowValues();
         eagerCollection();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -660,6 +661,30 @@ public class Tests {
         same("checks properties", true, rule.checks(file));
         same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void actuatorShowValues() {
+        Rule rule = new ActuatorShowValuesRule();
+        String properties = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
+        finds("env show-values always", rule, properties,
+                "management.endpoint.env.show-values=ALWAYS", 1);
+        finds("configprops show-values always", rule, properties,
+                "management.endpoint.configprops.show-values=always", 1);
+        finds("env show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: always", 4);
+        finds("configprops show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    configprops:\n      show-values: ALWAYS", 4);
+        findsNothing("env show-values when authorized", rule, properties,
+                "management.endpoint.env.show-values=WHEN_AUTHORIZED");
+        findsNothing("configprops show-values never", rule, properties,
+                "management.endpoint.configprops.show-values=never");
+        findsNothing("yaml show-values when authorized", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: when_authorized");
+        same("checks properties", true, rule.checks(properties));
+        same("checks yaml", true, rule.checks(yaml));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/App.java"));
     }
 
     private static void eagerCollection() {

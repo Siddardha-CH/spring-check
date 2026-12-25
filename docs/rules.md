@@ -371,3 +371,22 @@ spring.h2.console.enabled=false
 ```
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
+
+## actuator-show-values
+
+The actuator `env` and `configprops` endpoints mask sensitive values by default. Setting `show-values` to `ALWAYS` prints passwords and tokens in plain text to anyone who can reach the endpoint.
+
+**Before**
+
+```properties
+management.endpoint.env.show-values=ALWAYS
+```
+
+**After**
+
+```properties
+management.endpoint.env.show-values=WHEN_AUTHORIZED
+```
+
+Use `WHEN_AUTHORIZED` only if the endpoint is secured, or remove the setting so values stay masked. The same applies to `management.endpoint.configprops.show-values`.
+This rule only flags `ALWAYS`; `WHEN_AUTHORIZED` and `NEVER` are not flagged.

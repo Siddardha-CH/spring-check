@@ -21,6 +21,7 @@ public class Rules {
                 new SqlConcatenationRule(),
                 new TransactionalSelfCallRule(),
                 new H2ConsoleRule(),
+                new ActuatorShowValuesRule(),
                 new EagerCollectionRule());
     }
 }
