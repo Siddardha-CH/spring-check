@@ -41,6 +41,7 @@ public class Tests {
         transactionalSelfCall();
         h2Console();
         eagerCollection();
+        objectMapperInMethod();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -668,6 +669,25 @@ public class Tests {
                 "String note = \"@OneToMany(fetch = FetchType.EAGER)\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/OrderTest.java"));
+    }
+
+    private static void objectMapperInMethod() {
+        Rule rule = new ObjectMapperInMethodRule();
+        String file = "src/main/java/OrderService.java";
+        finds("new mapper in method", rule, file,
+                "public Order read(String json) throws Exception {\n        return new ObjectMapper().readValue(json, Order.class);\n    }", 2);
+        finds("local variable in method", rule, file,
+                "    void save() {\n        ObjectMapper mapper = new ObjectMapper();\n    }", 2);
+        findsNothing("static final field", rule, file,
+                "    private static final ObjectMapper MAPPER = new ObjectMapper();");
+        findsNothing("instance field", rule, file,
+                "    private final ObjectMapper mapper = new ObjectMapper();");
+        findsNothing("injected bean", rule, file,
+                "    public OrderService(ObjectMapper mapper) {\n        this.mapper = mapper;\n    }");
+        findsNothing("comment", rule, file, "        // new ObjectMapper() would be slow here");
+        findsNothing("string", rule, file, "        String note = \"new ObjectMapper()\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/OrderServiceTest.java"));
     }
 
     private static void listRules() {
