@@ -375,3 +375,4 @@ management.endpoint.env.show-values=WHEN_AUTHORIZED
 ```
 
 Use `WHEN_AUTHORIZED` only if the endpoint is secured, or remove the setting so values stay masked. The same applies to `management.endpoint.configprops.show-values`.
+This rule only flags `ALWAYS`; `WHEN_AUTHORIZED` and `NEVER` are not flagged.
