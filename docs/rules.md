@@ -375,3 +375,4 @@ spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
 ```
 
 Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
+The same check applies to `application.yml` and `application.yaml`.
