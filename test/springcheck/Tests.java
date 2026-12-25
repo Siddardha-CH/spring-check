@@ -317,7 +317,11 @@ public class Tests {
         findsNothing("specific origin", rule, file, "@CrossOrigin(origins = \"https://example.com\")");
         findsNothing("specific origins", rule, file,
                 "@CrossOrigin(origins = {\"https://example.com\", \"https://app.example.com\"})");
-        findsNothing("comment", rule, file, "// @CrossOrigin");
+        findsNothing("unnamed specific origin", rule, file, 
+                             "@CrossOrigin(\"https://example.com\")");
+        findsNothing("unnamed specific origins", rule, file,
+                             "@CrossOrigin({\"https://a.example\", \"https://b.example\"})");
+            findsNothing("comment", rule, file, "// @CrossOrigin");
         same("skips test java files", false, rule.checks("src/test/java/UserControllerTest.java"));
     }
 
