@@ -42,7 +42,7 @@ public class DatabaseWithoutSslRule implements Rule {
             if (!SSL_OFF.matcher(line).find() || LOCAL_HOST.matcher(line).find()) {
                 continue;
             }
-            problems.add(new Problem(name(), fileName, i + 1,
+            problems.add(new Problem(fileName, i + 1, name(),
                     "The database URL turns SSL off, so traffic between the app and the database "
                             + "is not encrypted. Remove the setting that disables SSL (such as "
                             + "ssl=false or sslmode=disable) so the connection uses TLS."));
