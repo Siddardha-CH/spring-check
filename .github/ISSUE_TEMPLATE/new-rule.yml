@@ -1,0 +1,29 @@
+name: New rule idea
+description: Suggest a Spring Boot mistake that Spring Check should find
+labels: [enhancement]
+body:
+  - type: textarea
+    id: mistake
+    attributes:
+      label: The mistake
+      description: What goes wrong at runtime, and why beginners make it
+    validations:
+      required: true
+  - type: textarea
+    id: bad
+    attributes:
+      label: Code that should be flagged
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: good
+    attributes:
+      label: Similar code that should not be flagged
+      render: java
+  - type: checkboxes
+    id: work
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to write this rule myself

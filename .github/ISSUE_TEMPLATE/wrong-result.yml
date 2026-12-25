@@ -1,0 +1,33 @@
+name: Wrong result
+description: A rule flagged code that is fine, or missed a real problem
+labels: [bug]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule
+      description: The rule name from the output, for example `system-out`
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options:
+        - It flagged code that is fine
+        - It missed a real problem
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The code
+      description: The smallest piece of code that shows it. Remove any real secrets first.
+      render: java
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release or commit you used, for example `v0.2.0` or `@main`

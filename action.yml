@@ -4,12 +4,23 @@ inputs:
   path:
     description: Folder to check
     default: .
+  fail-on-problems:
+    description: Fail the step when problems are found
+    default: 'true'
 runs:
   using: composite
   steps:
     - shell: bash
       env:
         CHECK_PATH: ${{ inputs.path }}
+        FAIL_ON_PROBLEMS: ${{ inputs.fail-on-problems }}
       run: |
         javac -d "$RUNNER_TEMP/spring-check" "$GITHUB_ACTION_PATH"/src/springcheck/*.java
+        set +e
         java -cp "$RUNNER_TEMP/spring-check" springcheck.Main "$CHECK_PATH"
+        exit_code=$?
+        if [ "$exit_code" -eq 1 ] && [ "$FAIL_ON_PROBLEMS" = "false" ]; then
+          echo "Problems were found, but fail-on-problems is false, so this step will not fail."
+          exit 0
+        fi
+        exit "$exit_code"
