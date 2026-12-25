@@ -357,3 +357,21 @@ spring.h2.console.enabled=false
 ```
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
+
+## database-without-ssl
+
+Turning SSL off in the database URL sends queries and results over the network without encryption, so anyone who can observe that traffic can read it.
+
+**Before**
+
+```properties
+spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=disable
+```
+
+**After**
+
+```properties
+spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
+```
+
+Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
