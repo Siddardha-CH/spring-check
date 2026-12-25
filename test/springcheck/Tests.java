@@ -49,6 +49,7 @@ public class Tests {
         openInView();
         debugLogging();
         dataOnEntity();
+        showSql();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -97,6 +98,30 @@ public class Tests {
         same("skips test code", false, rule.checks("src/test/java/com/example/SecurityConfigTest.java"));
     }
 
+
+    private static void showSql() {
+        Rule rule = new ShowSqlRule();
+        String file = "src/main/resources/application.properties";
+        finds("show-sql enabled in properties", rule, file, "server.port=8080\nspring.jpa.show-sql=true", 2);
+        finds("show-sql enabled with spaces", rule, file, "spring.jpa.show-sql = TRUE", 1);
+        finds("show-sql enabled in nested yaml", rule, "application.yml",
+                "spring:\n  jpa:\n    show-sql: true", 3);
+        finds("show-sql on one yaml line", rule, "application-prod.yaml",
+                "spring.jpa.show-sql: \"true\" # debug", 1);
+        finds("show-sql short yaml key", rule, "application.yml", "show-sql: true", 1);
+        findsNothing("show-sql disabled in properties", rule, file, "spring.jpa.show-sql=false");
+        findsNothing("show-sql disabled in yaml", rule, "application.yml", "show-sql: false");
+        findsNothing("commented show-sql", rule, file, "#spring.jpa.show-sql=true");
+        findsNothing("commented yaml show-sql", rule, "application.yml", "# show-sql: true");
+        findsNothing("unrelated setting", rule, file, "app.show-sql=true");
+        findsNothing("not a boolean true", rule, file, "spring.jpa.show-sql=truex");
+        findsNothing("unrelated true value", rule, "application.yml", "show-sql: truex");
+        same("checks profile properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap yaml", true, rule.checks("bootstrap.yaml"));
+        same("skips test show-sql settings", false, rule.checks("src/test/resources/application.yml"));
+        same("skips unrelated configuration", false, rule.checks("other.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
 
     private static void fieldInjection() {
         Rule rule = new FieldInjectionRule();
