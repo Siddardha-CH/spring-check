@@ -41,6 +41,7 @@ public class Tests {
         transactionalSelfCall();
         h2Console();
         eagerCollection();
+        openCors();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -302,6 +303,22 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+        private static void openCors() {
+        Rule rule = new OpenCorsRule();
+        String file = "src/main/java/UserController.java";
+        finds("bare annotation", rule, file, "@CrossOrigin\npublic class UserController {}", 1);
+        finds("star value", rule, file, "@CrossOrigin(\"*\")", 1);
+        finds("star origins", rule, file, "@CrossOrigin(origins = \"*\")", 1);
+        finds("star among origins", rule, file,
+                "@CrossOrigin(origins = {\"https://example.com\", \"*\"})", 1);
+        finds("no origins named", rule, file, "@CrossOrigin(allowedHeaders = \"*\")", 1);
+        findsNothing("specific origin", rule, file, "@CrossOrigin(origins = \"https://example.com\")");
+        findsNothing("specific origins", rule, file,
+                "@CrossOrigin(origins = {\"https://example.com\", \"https://app.example.com\"})");
+        findsNothing("comment", rule, file, "// @CrossOrigin");
+        same("skips test java files", false, rule.checks("src/test/java/UserControllerTest.java"));
     }
 
     private static void skipsBuildFolders() throws IOException {
