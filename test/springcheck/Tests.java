@@ -41,6 +41,7 @@ public class Tests {
         transactionalSelfCall();
         h2Console();
         eagerCollection();
+        secretInLog();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -699,5 +700,22 @@ public class Tests {
         same("README lists every rule", true, tableRules.containsAll(ruleNames));
         same("README names no unknown rule", true, ruleNames.containsAll(tableRules));
         same("README has one row per rule", ruleNames.size(), tableRules.size());
+    }
+
+    private static void secretInLog() {
+        Rule rule = new SecretInLogRule();
+        String file = "src/main/java/LoginService.java";
+        finds("password argument", rule, file,
+                "log.info(\"Login for {} with password {}\", user, password);", 1);
+        finds("token concatenated", rule, file, "logger.debug(\"token=\" + token);", 1);
+        finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
+        finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
+        findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
+        findsNothing("word only in the message", rule, file,
+                "log.warn(\"Password reset requested for {}\", user);");
+        findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");
+        findsNothing("not a log call", rule, file, "audit.record(password);");
+        same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
     }
 }

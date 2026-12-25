@@ -6,6 +6,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ### Added
 
+- `secret-in-log`: a password, secret or token variable passed to a log call (#71).
+
 - `print-stack-trace`: `e.printStackTrace()`, which skips the logger (#1, #54 by @HEMANTHSWAMY26).
 - `plain-text-passwords`: `NoOpPasswordEncoder`, which stores passwords in plain text (#48, #52 by @UpstateAllstarz).
 - `sql-concatenation`: SQL built by adding a value to a string in the first argument of a query call (#61, #63 by @thecodeworm).
