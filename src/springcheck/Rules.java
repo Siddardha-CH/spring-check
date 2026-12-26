@@ -38,6 +38,7 @@ public class Rules {
                 new PrivateCacheableRule(),
                 new WeakHashRule(),
                 new ErrorMessageRule(),
-                new StaticValueRule());
+                new StaticValueRule(),
+                new UnlimitedUploadRule());
     }
 }
