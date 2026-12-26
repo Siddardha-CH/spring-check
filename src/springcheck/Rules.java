@@ -33,6 +33,7 @@ public class Rules {
                 new StaticDateFormatRule(),
                 new ThreadSleepRule(),
                 new PermitAllPathsRule(),
-                new OpenActuatorRule());
+                new OpenActuatorRule(),
+                new SystemExitRule());
     }
 }
