@@ -39,6 +39,7 @@ public class Rules {
                 new WeakHashRule(),
                 new ErrorMessageRule(),
                 new StaticValueRule(),
-                new UnlimitedUploadRule());
+                new UnlimitedUploadRule(),
+                new SecretInLogRule());
     }
 }
