@@ -447,3 +447,23 @@ spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
 
 Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
 The same check applies to `application.yml` and `application.yaml`.
+
+## private-cacheable
+
+Spring's caching works through a proxy, so `@Cacheable`, `@CachePut` and
+`@CacheEvict` on a `private` method are silently ignored: the method runs
+every time and nothing is cached.
+
+**Before**
+
+```java
+@Cacheable("users")
+private User findUser(long id) { ... }
+```
+
+**After**
+
+```java
+@Cacheable("users")
+public User findUser(long id) { ... }
+```
