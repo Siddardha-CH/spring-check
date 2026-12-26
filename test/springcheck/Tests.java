@@ -52,6 +52,7 @@ public class Tests {
         showSql();
         staticDateFormat();
         threadSleep();
+        permitAllPaths();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -912,6 +913,29 @@ private static void debugLogging() {
         same("checks controller java files", true, rule.checks(controllerFile));
         same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void permitAllPaths() {
+        Rule rule = new PermitAllPathsRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("requestMatchers permitAll", rule, file,
+                ".requestMatchers(\"/**\").permitAll()", 1);
+        finds("antMatchers permitAll", rule, file,
+                ".antMatchers(\"/**\").permitAll()", 1);
+        finds("spaces in the chain", rule, file,
+                ".requestMatchers( \"/**\" ) .permitAll ()", 1);
+        finds("permitAll on the next line", rule, file,
+                ".requestMatchers(\"/**\")\n        .permitAll()", 1);
+        findsNothing("public paths only", rule, file,
+                ".requestMatchers(\"/public/**\").permitAll()");
+        findsNothing("every path authenticated", rule, file,
+                ".requestMatchers(\"/**\").authenticated()");
+        findsNothing("comment", rule, file,
+                "// .requestMatchers(\"/**\").permitAll()");
+        findsNothing("comment after code", rule, file,
+                ".requestMatchers(\"/**\").authenticated(); // was .permitAll()");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
