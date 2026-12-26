@@ -13,7 +13,7 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 public class Main {
-    static final String VERSION = "0.2.0";
+    static final String VERSION = "0.3.0";
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
     private static final Set<String> FORMATS = Set.of("text", "json", "sarif");
