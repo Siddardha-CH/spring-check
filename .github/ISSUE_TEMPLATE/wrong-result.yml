@@ -30,4 +30,4 @@ body:
     id: version
     attributes:
       label: Version
-      description: The release or commit you used, for example `v0.2.0` or `@main`
+      description: The release or commit you used, for example `v0.3.0` or `@main`

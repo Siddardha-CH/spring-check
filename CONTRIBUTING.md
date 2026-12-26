@@ -41,3 +41,5 @@ java -cp out springcheck.Tests
 - You can explain every line. Using AI tools is fine, but say so in the description.
 
 Stuck? Ask on the issue. No question is too small.
+
+When you cut a release, update the `VERSION` constant in `src/springcheck/Main.java` to the new release version.
