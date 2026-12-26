@@ -51,6 +51,7 @@ public class Tests {
         dataOnEntity();
         showSql();
         staticDateFormat();
+        errorMessage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -876,6 +877,21 @@ private static void debugLogging() {
                         .get(0).message().contains("DateTimeFormatter"));
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
+    }
+
+    private static void errorMessage() {
+        Rule rule = new ErrorMessageRule();
+        String file = "src/main/resources/application.properties";
+        finds("always", rule, file, "server.error.include-message=always", 1);
+        finds("spaces and uppercase ALWAYS", rule, file, "server.error.include-message = ALWAYS", 1);
+        finds("colon separator with trailing comment", rule, file, "server.error.include-message: always # temp", 1);
+        findsNothing("never", rule, file, "server.error.include-message=never");
+        findsNothing("on_param", rule, file, "server.error.include-message=on_param");
+        findsNothing("commented out", rule, file, "# server.error.include-message=always");
+        same("checks application.properties", true, rule.checks(file));
+        same("checks application-prod.properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
