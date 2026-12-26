@@ -34,6 +34,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `data-on-entity` | Lombok `@Data` on an `@Entity`, so equals, hashCode and toString use every field and can load lazy collections or loop forever |
 | `show-sql` | `spring.jpa.show-sql=true`, which prints SQL statements to the console |
 | `static-date-format` | A `static` `SimpleDateFormat` or `DateFormat` field, which is not thread-safe; use `DateTimeFormatter` instead |
+| `weak-hash` | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
