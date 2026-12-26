@@ -1,5 +1,9 @@
 # Spring Check
 
+[![Good first issues](https://img.shields.io/github/issues/Siddardha-CH/spring-check/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue)
+[![Contributors](https://img.shields.io/github/contributors/Siddardha-CH/spring-check)](https://github.com/Siddardha-CH/spring-check/graphs/contributors)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Finds common beginner mistakes in Spring Boot projects and shows them on your pull request.
 
 It is plain Java with no libraries, and it needs no API key. Your code is never sent anywhere.
@@ -34,6 +38,13 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `data-on-entity` | Lombok `@Data` on an `@Entity`, so equals, hashCode and toString use every field and can load lazy collections or loop forever |
 | `show-sql` | `spring.jpa.show-sql=true`, which prints SQL statements to the console |
 | `static-date-format` | A `static` `SimpleDateFormat` or `DateFormat` field, which is not thread-safe; use `DateTimeFormatter` instead |
+| `thread-sleep` | Detects blocking Thread.sleep and TimeUnit.sleep calls in application code while excluding test files and comments. |
+| `permit-all-paths` | `.requestMatchers("/**").permitAll()` or `.antMatchers("/**").permitAll()`, which lets everyone reach every endpoint without logging in |
+| `open-actuator` | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
+| `system-exit` | `System.exit(...)` in application code, which stops the whole JVM and skips Spring's shutdown hooks |
+| `private-cacheable` | `@Cacheable`, `@CachePut` or `@CacheEvict` on a `private` method, which Spring's cache proxy silently ignores |
+| `weak-hash` | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
+| `error-message` | `server.error.include-message=always`, which sends exception messages to every client |
 | `static-value` | `@Value` on a `static` field, which Spring does not inject so it stays `null` or `0` |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
@@ -52,13 +63,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
 ```
 
 If your Spring project is in a subfolder, add its path:
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
         with:
           path: backend
 ```
@@ -70,7 +81,7 @@ The check fails if it finds a problem.
 To report problems without failing the build, set `fail-on-problems` to `false` (it defaults to `true`):
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
         with:
           fail-on-problems: false
 ```
@@ -99,6 +110,12 @@ To list all available rules in alphabetical order without scanning any files:
 
 ```bash
 java -cp out springcheck.Main --list-rules
+```
+
+To print the version without scanning any files:
+
+```bash
+java -cp out springcheck.Main --version
 ```
 
 ## JSON output
@@ -137,7 +154,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Get Spring Check
-        run: git clone --depth 1 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
+        run: git clone --depth 1 --branch v0.3.0 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
       - name: Compile Spring Check
         run: javac -d "$RUNNER_TEMP/classes" "$RUNNER_TEMP"/spring-check/src/springcheck/*.java
       - name: Run Spring Check
@@ -149,7 +166,7 @@ jobs:
           sarif_file: spring-check.sarif
 ```
 
-The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The latest release, v0.2.0, has no SARIF output, so the workflow clones the default branch; once a release includes `--format sarif`, clone that tag instead. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
+The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.3.0 tag, the first release with `--format sarif`. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
 
 ## Ignoring a line
 
@@ -181,5 +198,15 @@ Spring Check reads your code line by line, so it can miss problems or flag somet
 ## Contributing
 
 Beginners are welcome. Each rule is one small Java class, so adding one makes a good first pull request. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+1. Pick an open [good first issue](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue). Each one says what should and should not be found.
+2. Comment on it to claim it, and it will be assigned to you.
+3. Copy an existing rule, add your tests, and open a pull request.
+
+Thank you to everyone who has contributed:
+
+<a href="https://github.com/Siddardha-CH/spring-check/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Siddardha-CH/spring-check" alt="Contributors to spring-check" />
+</a>
 
 Built with help from Claude. Licensed under [MIT](LICENSE).

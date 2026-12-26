@@ -31,6 +31,13 @@ public class Rules {
                 new DataOnEntityRule(),
                 new ShowSqlRule(),
                 new StaticDateFormatRule(),
+                new ThreadSleepRule(),
+                new PermitAllPathsRule(),
+                new OpenActuatorRule(),
+                new SystemExitRule(),
+                new PrivateCacheableRule(),
+                new WeakHashRule(),
+                new ErrorMessageRule(),
                 new StaticValueRule());
     }
 }
