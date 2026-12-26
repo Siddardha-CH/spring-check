@@ -34,6 +34,7 @@ public class Rules {
                 new ThreadSleepRule(),
                 new PermitAllPathsRule(),
                 new OpenActuatorRule(),
+                new SystemExitRule(),
                 new PrivateCacheableRule());
     }
 }

@@ -57,6 +57,7 @@ public class Tests {
         threadSleep();
         permitAllPaths();
         openActuator();
+        systemExit();
         privateCacheable();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -359,6 +360,22 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void systemExit() {
+        Rule rule = new SystemExitRule();
+        String file = "src/main/java/UserService.java";
+        finds("exit with a failure code", rule, file, "int a = 1;\nSystem.exit(1);", 2);
+        finds("exit with zero", rule, file, "System.exit(0);", 1);
+        finds("exit after a condition", rule, file, "if (bad) System.exit(2);", 1);
+        findsNothing("comment", rule, file, "// System.exit(1);");
+        findsNothing("comment after code", rule, file, "log.info(a); // System.exit(1);");
+        findsNothing("block comment", rule, file, "/*\n * System.exit(1);\n */");
+        findsNothing("text in a string", rule, file, "String a = \"System.exit(1)\";");
+        findsNothing("spring application exit", rule, file, "SpringApplication.exit(context);");
+        findsNothing("other class", rule, file, "FileSystem.exit(1);");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
     }
 
     private static void privateCacheable() {
