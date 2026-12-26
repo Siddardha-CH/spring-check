@@ -30,6 +30,7 @@ public class Rules {
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
                 new ShowSqlRule(),
-                new StaticDateFormatRule());
+                new StaticDateFormatRule(),
+                new StaticValueRule());
     }
 }

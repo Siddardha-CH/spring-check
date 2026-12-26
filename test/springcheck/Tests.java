@@ -51,6 +51,7 @@ public class Tests {
         dataOnEntity();
         showSql();
         staticDateFormat();
+        staticValue();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -876,6 +877,31 @@ private static void debugLogging() {
                         .get(0).message().contains("DateTimeFormatter"));
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
+    }
+
+    private static void staticValue() {
+        Rule rule = new StaticValueRule();
+        String file = "src/main/java/AppConfig.java";
+        finds("annotation on previous line", rule, file,
+                "@Value(\"${app.name}\")\nprivate static String name;", 1);
+        finds("annotation on same line", rule, file,
+                "@Value(\"${app.port}\") private static int port;", 1);
+        finds("annotation with another annotation in between", rule, file,
+                "@Value(\"${app.name}\")\n@Deprecated\nprivate static String name;", 1);
+        finds("static field with default initializer", rule, file,
+                "@Value(\"${app.port:8080}\")\nprivate static int port = 8080;", 1);
+        finds("final static order", rule, file,
+                "@Value(\"${app.name}\")\nprivate final static String name;", 1);
+        findsNothing("instance field", rule, file,
+                "@Value(\"${app.name}\")\nprivate String name;");
+        findsNothing("static constant without Value", rule, file,
+                "private static final String NAME = \"app\";");
+        findsNothing("commented annotation", rule, file,
+                "// @Value(\"${app.name}\") private static String name;");
+        findsNothing("static method", rule, file,
+                "@Value(\"${app.name}\")\npublic static void setName(String name) {}");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/AppConfigTest.java"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
