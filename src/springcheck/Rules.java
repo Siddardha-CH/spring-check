@@ -40,7 +40,6 @@ public class Rules {
                 new ErrorMessageRule(),
                 new StaticValueRule(),
                 new UnlimitedUploadRule(),
-                new EagerCollectionRule(),
                 new SecretInLogRule());
     }
 }
