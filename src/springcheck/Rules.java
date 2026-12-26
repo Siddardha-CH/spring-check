@@ -14,6 +14,7 @@ public class Rules {
                 new SystemOutRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
+                new CatchThrowableRule(),
                 new PlainTextPasswordsRule(),
                 new ErrorStacktraceRule(),
                 new PrintStackTraceRule(),
@@ -27,6 +28,17 @@ public class Rules {
                 new OpenInViewRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
+                new DataOnEntityRule(),
+                new ShowSqlRule(),
+                new StaticDateFormatRule(),
+                new ThreadSleepRule(),
+                new PermitAllPathsRule(),
+                new OpenActuatorRule(),
+                new SystemExitRule(),
+                new PrivateCacheableRule(),
+                new WeakHashRule(),
+                new ErrorMessageRule(),
+                new StaticValueRule(),
                 new UnlimitedUploadRule());
     }
 }
