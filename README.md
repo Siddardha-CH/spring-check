@@ -1,5 +1,9 @@
 # Spring Check
 
+[![Good first issues](https://img.shields.io/github/issues/Siddardha-CH/spring-check/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue)
+[![Contributors](https://img.shields.io/github/contributors/Siddardha-CH/spring-check)](https://github.com/Siddardha-CH/spring-check/graphs/contributors)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Finds common beginner mistakes in Spring Boot projects and shows them on your pull request.
 
 It is plain Java with no libraries, and it needs no API key. Your code is never sent anywhere.
@@ -188,5 +192,15 @@ Spring Check reads your code line by line, so it can miss problems or flag somet
 ## Contributing
 
 Beginners are welcome. Each rule is one small Java class, so adding one makes a good first pull request. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+1. Pick an open [good first issue](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue). Each one says what should and should not be found.
+2. Comment on it to claim it, and it will be assigned to you.
+3. Copy an existing rule, add your tests, and open a pull request.
+
+Thank you to everyone who has contributed:
+
+<a href="https://github.com/Siddardha-CH/spring-check/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Siddardha-CH/spring-check" alt="Contributors to spring-check" />
+</a>
 
 Built with help from Claude. Licensed under [MIT](LICENSE).
