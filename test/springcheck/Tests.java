@@ -59,6 +59,7 @@ public class Tests {
         openActuator();
         systemExit();
         privateCacheable();
+        weakHash();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1029,6 +1030,23 @@ private static void debugLogging() {
         same("skips yaml files", false, rule.checks("src/main/resources/application.yaml"));
         same("skips test config files", false, rule.checks("src/test/resources/application.properties"));
         same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void weakHash() {
+        Rule rule = new WeakHashRule();
+        String file = "src/main/java/HashUtils.java";
+        finds("MD5", rule, file, "MessageDigest.getInstance(\"MD5\");", 1);
+        finds("SHA-1", rule, file, "MessageDigest.getInstance(\"SHA-1\");", 1);
+        finds("lowercase sha1", rule, file, "MessageDigest.getInstance(\"sha1\");", 1);
+        finds("MD5 with provider", rule, file, "MessageDigest.getInstance(\"md5\", \"SUN\");", 1);
+        finds("fully qualified", rule, file, "java.security.MessageDigest.getInstance(\"Sha-1\");", 1);
+        findsNothing("SHA-256", rule, file, "MessageDigest.getInstance(\"SHA-256\");");
+        findsNothing("SHA-512", rule, file, "MessageDigest.getInstance(\"SHA-512\");");
+        findsNothing("line comment", rule, file, "// MessageDigest.getInstance(\"MD5\");");
+        findsNothing("block comment", rule, file, "/* MessageDigest.getInstance(\"SHA-1\"); */");
+        findsNothing("string literal", rule, file, "String note = \"MessageDigest.getInstance(\\\"MD5\\\");\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
     }
 
     private static void readmeListsEveryRule() throws IOException {

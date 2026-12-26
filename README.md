@@ -43,6 +43,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `open-actuator` | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
 | `system-exit` | `System.exit(...)` in application code, which stops the whole JVM and skips Spring's shutdown hooks |
 | `private-cacheable` | `@Cacheable`, `@CachePut` or `@CacheEvict` on a `private` method, which Spring's cache proxy silently ignores |
+| `weak-hash` | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

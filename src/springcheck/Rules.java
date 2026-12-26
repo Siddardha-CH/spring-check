@@ -35,6 +35,7 @@ public class Rules {
                 new PermitAllPathsRule(),
                 new OpenActuatorRule(),
                 new SystemExitRule(),
-                new PrivateCacheableRule());
+                new PrivateCacheableRule(),
+                new WeakHashRule());
     }
 }
