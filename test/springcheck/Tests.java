@@ -1,6 +1,8 @@
 package springcheck;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,6 +32,7 @@ public class Tests {
         jsonOutput();
         sarifOutput();
         arguments();
+        version();
         countByRule();
         emptyCatch();
         catchThrowable();
@@ -51,6 +54,12 @@ public class Tests {
         dataOnEntity();
         showSql();
         staticDateFormat();
+        threadSleep();
+        permitAllPaths();
+        openActuator();
+        systemExit();
+        privateCacheable();
+        weakHash();
         errorMessage();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -355,6 +364,40 @@ public class Tests {
         findsNothing("logger", rule, file, "log.info(\"saved\");");
     }
 
+    private static void systemExit() {
+        Rule rule = new SystemExitRule();
+        String file = "src/main/java/UserService.java";
+        finds("exit with a failure code", rule, file, "int a = 1;\nSystem.exit(1);", 2);
+        finds("exit with zero", rule, file, "System.exit(0);", 1);
+        finds("exit after a condition", rule, file, "if (bad) System.exit(2);", 1);
+        findsNothing("comment", rule, file, "// System.exit(1);");
+        findsNothing("comment after code", rule, file, "log.info(a); // System.exit(1);");
+        findsNothing("block comment", rule, file, "/*\n * System.exit(1);\n */");
+        findsNothing("text in a string", rule, file, "String a = \"System.exit(1)\";");
+        findsNothing("spring application exit", rule, file, "SpringApplication.exit(context);");
+        findsNothing("other class", rule, file, "FileSystem.exit(1);");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
+    private static void privateCacheable() {
+        Rule rule = new PrivateCacheableRule();
+        String file = "src/main/java/UserService.java";
+        finds("cacheable on private", rule, file,
+                "@Cacheable(\"users\")\nprivate User findUser(long id) { return null; }", 1);
+        finds("cache put on private", rule, file,
+                "@CachePut(\"users\")\nprivate User saveUser(User user) { return user; }", 1);
+        finds("cache evict on private", rule, file,
+                "@CacheEvict(\"users\")\nprivate void clearUsers() { }", 1);
+        finds("same line", rule, file,
+                "@Cacheable(\"users\") private User findUser(long id) { return null; }", 1);
+        findsNothing("cacheable on public", rule, file,
+                "@Cacheable(\"users\")\npublic User findUser(long id) { return null; }");
+        findsNothing("no annotation", rule, file, "private User findUser(long id) { return null; }");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
     private static void databaseWithoutSsl() {
         Rule rule = new DatabaseWithoutSslRule();
         String file = "src/main/resources/application.properties";
@@ -597,26 +640,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -628,6 +671,30 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
+        same("version", new Main.Arguments("text", false, true, "."),
+                Main.parse(new String[] {"--version"}));
+        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+                Main.parse(new String[] {"proj", "--version"}));
+        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+                Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
+    }
+
+    private static void version() throws IOException {
+        Path dir = Files.createTempDirectory("spring-check-version");
+        Files.writeString(dir.resolve("Demo.java"), "class Demo { void run() { System.out.println(1); } }");
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured));
+            Main.main(new String[] {"--version", dir.toString()});
+            Main.main(new String[] {dir.toString(), "--version"});
+            Main.main(new String[] {"--format", "json", "--list-rules", dir.toString(), "--version"});
+        } finally {
+            System.setOut(original);
+        }
+        same("version prints one line and scans nothing, even with other arguments",
+                "spring-check 0.3.0\nspring-check 0.3.0\nspring-check 0.3.0\n",
+                captured.toString().replace("\r\n", "\n"));
     }
 
     private static String usageError(String... args) {
@@ -877,6 +944,110 @@ private static void debugLogging() {
                         .get(0).message().contains("DateTimeFormatter"));
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
+    }
+
+    private static void threadSleep() {
+        Rule rule = new ThreadSleepRule();
+        String serviceFile = "src/main/java/OrderService.java";
+        String controllerFile = "src/main/java/OrderController.java";
+        finds("Thread.sleep call", rule, serviceFile, "Thread.sleep(1000);", 1);
+        finds("TimeUnit.SECONDS.sleep call", rule, controllerFile, "TimeUnit.SECONDS.sleep(2);", 1);
+        finds("TimeUnit.MILLISECONDS.sleep call", rule, serviceFile, "TimeUnit.MILLISECONDS.sleep(500);", 1);
+        finds("Thread.sleep with space before paren", rule, serviceFile, "Thread.sleep (100);", 1);
+        finds("qualified TimeUnit sleep call", rule, serviceFile,
+                "java.util.concurrent.TimeUnit.MINUTES.sleep(1);", 1);
+        finds("sleep after string containing comment marker", rule, serviceFile,
+                "String a = \"x // y\"; Thread.sleep(1000);", 1);
+        finds("sleep after quote char", rule, serviceFile, "if (c == '\"') Thread.sleep(1000);", 1);
+        finds("sleep after inline block comment", rule, serviceFile, "/* note */ Thread.sleep(1000);", 1);
+        finds("sleep after block comment marker in string", rule, serviceFile,
+                "String a = \"/*\";\nThread.sleep(1000);", 2);
+        finds("sleep after multi-line block comment closes", rule, serviceFile,
+                "/*\nnote\n*/ Thread.sleep(1000);", 3);
+        findsNothing("single-line comment", rule, serviceFile, "// Thread.sleep(1000);");
+        findsNothing("comment after code", rule, serviceFile, "log.info(\"waiting\"); // TimeUnit.SECONDS.sleep(2);");
+        findsNothing("block comment without stars", rule, serviceFile, "/*\nThread.sleep(1000);\n*/");
+        findsNothing("block comment with stars", rule, serviceFile, "/*\n * Thread.sleep(1000);\n */");
+        findsNothing("text in string", rule, serviceFile, "String msg = \"Thread.sleep(1000);\";");
+        findsNothing("unrelated service sleep method", rule, serviceFile, "myService.sleep(1000);");
+        findsNothing("unqualified sleep method", rule, serviceFile, "sleep(1000);");
+        findsNothing("custom Thread class", rule, serviceFile, "MyThread.sleep(1000);");
+        findsNothing("chained Thread name", rule, serviceFile, "foo.Thread.sleep(1000);");
+        findsNothing("different method name", rule, serviceFile, "Thread.sleepHelper(1000);");
+        findsNothing("non-TimeUnit enum variant", rule, serviceFile, "TimeUnit.CUSTOM.sleep(1);");
+        same("checks service java files", true, rule.checks(serviceFile));
+        same("checks controller java files", true, rule.checks(controllerFile));
+        same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void permitAllPaths() {
+        Rule rule = new PermitAllPathsRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("requestMatchers permitAll", rule, file,
+                ".requestMatchers(\"/**\").permitAll()", 1);
+        finds("antMatchers permitAll", rule, file,
+                ".antMatchers(\"/**\").permitAll()", 1);
+        finds("spaces in the chain", rule, file,
+                ".requestMatchers( \"/**\" ) .permitAll ()", 1);
+        finds("permitAll on the next line", rule, file,
+                ".requestMatchers(\"/**\")\n        .permitAll()", 1);
+        findsNothing("public paths only", rule, file,
+                ".requestMatchers(\"/public/**\").permitAll()");
+        findsNothing("every path authenticated", rule, file,
+                ".requestMatchers(\"/**\").authenticated()");
+        findsNothing("comment", rule, file,
+                "// .requestMatchers(\"/**\").permitAll()");
+        findsNothing("comment after code", rule, file,
+                ".requestMatchers(\"/**\").authenticated(); // was .permitAll()");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void openActuator() {
+        Rule rule = new OpenActuatorRule();
+        String file = "src/main/resources/application.properties";
+        finds("wildcard exposure", rule, file, "management.endpoints.web.exposure.include=*", 1);
+        finds("wildcard exposure with whitespace", rule, file, "management.endpoints.web.exposure.include = *", 1);
+        finds("wildcard exposure after comma", rule, file, "management.endpoints.web.exposure.include=health,*", 1);
+        finds("wildcard exposure after comma with space", rule, file, "management.endpoints.web.exposure.include=health, *", 1);
+        finds("wildcard exposure before comma", rule, file, "management.endpoints.web.exposure.include=*,health", 1);
+        finds("wildcard exposure at end of list", rule, file, "management.endpoints.web.exposure.include=health,info,*", 1);
+        finds("wildcard exposure with trailing comment", rule, file, "management.endpoints.web.exposure.include=health, * # exposed", 1);
+        finds("case-insensitive property key", rule, file, "MANAGEMENT.ENDPOINTS.WEB.EXPOSURE.INCLUDE = *", 1);
+        findsNothing("restricted endpoint list", rule, file, "management.endpoints.web.exposure.include=health,info");
+        findsNothing("hyphenated endpoint name", rule, file, "management.endpoints.web.exposure.include=health-check");
+        findsNothing("wildcard only inside trailing comment", rule, file, "management.endpoints.web.exposure.include=health,info # *");
+        findsNothing("commented-out wildcard", rule, file, "# management.endpoints.web.exposure.include=*");
+        findsNothing("exclamation commented-out wildcard", rule, file, "! management.endpoints.web.exposure.include=*");
+        findsNothing("exclude wildcard", rule, file, "management.endpoints.web.exposure.exclude=*");
+        findsNothing("unrelated property key", rule, file, "app.endpoints.web.exposure.include=*");
+        findsNothing("partial wildcard token", rule, file, "management.endpoints.web.exposure.include=health,foo*");
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile-specific properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("src/main/resources/bootstrap.properties"));
+        same("checks profile-specific bootstrap properties", true, rule.checks("src/main/resources/bootstrap-dev.properties"));
+        same("skips yml files", false, rule.checks("src/main/resources/application.yml"));
+        same("skips yaml files", false, rule.checks("src/main/resources/application.yaml"));
+        same("skips test config files", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void weakHash() {
+        Rule rule = new WeakHashRule();
+        String file = "src/main/java/HashUtils.java";
+        finds("MD5", rule, file, "MessageDigest.getInstance(\"MD5\");", 1);
+        finds("SHA-1", rule, file, "MessageDigest.getInstance(\"SHA-1\");", 1);
+        finds("lowercase sha1", rule, file, "MessageDigest.getInstance(\"sha1\");", 1);
+        finds("MD5 with provider", rule, file, "MessageDigest.getInstance(\"md5\", \"SUN\");", 1);
+        finds("fully qualified", rule, file, "java.security.MessageDigest.getInstance(\"Sha-1\");", 1);
+        findsNothing("SHA-256", rule, file, "MessageDigest.getInstance(\"SHA-256\");");
+        findsNothing("SHA-512", rule, file, "MessageDigest.getInstance(\"SHA-512\");");
+        findsNothing("line comment", rule, file, "// MessageDigest.getInstance(\"MD5\");");
+        findsNothing("block comment", rule, file, "/* MessageDigest.getInstance(\"SHA-1\"); */");
+        findsNothing("string literal", rule, file, "String note = \"MessageDigest.getInstance(\\\"MD5\\\");\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
     }
 
     private static void errorMessage() {
