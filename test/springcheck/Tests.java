@@ -51,6 +51,7 @@ public class Tests {
         dataOnEntity();
         showSql();
         staticDateFormat();
+        threadSleep();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -876,6 +877,41 @@ private static void debugLogging() {
                         .get(0).message().contains("DateTimeFormatter"));
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
+    }
+
+    private static void threadSleep() {
+        Rule rule = new ThreadSleepRule();
+        String serviceFile = "src/main/java/OrderService.java";
+        String controllerFile = "src/main/java/OrderController.java";
+        finds("Thread.sleep call", rule, serviceFile, "Thread.sleep(1000);", 1);
+        finds("TimeUnit.SECONDS.sleep call", rule, controllerFile, "TimeUnit.SECONDS.sleep(2);", 1);
+        finds("TimeUnit.MILLISECONDS.sleep call", rule, serviceFile, "TimeUnit.MILLISECONDS.sleep(500);", 1);
+        finds("Thread.sleep with space before paren", rule, serviceFile, "Thread.sleep (100);", 1);
+        finds("qualified TimeUnit sleep call", rule, serviceFile,
+                "java.util.concurrent.TimeUnit.MINUTES.sleep(1);", 1);
+        finds("sleep after string containing comment marker", rule, serviceFile,
+                "String a = \"x // y\"; Thread.sleep(1000);", 1);
+        finds("sleep after quote char", rule, serviceFile, "if (c == '\"') Thread.sleep(1000);", 1);
+        finds("sleep after inline block comment", rule, serviceFile, "/* note */ Thread.sleep(1000);", 1);
+        finds("sleep after block comment marker in string", rule, serviceFile,
+                "String a = \"/*\";\nThread.sleep(1000);", 2);
+        finds("sleep after multi-line block comment closes", rule, serviceFile,
+                "/*\nnote\n*/ Thread.sleep(1000);", 3);
+        findsNothing("single-line comment", rule, serviceFile, "// Thread.sleep(1000);");
+        findsNothing("comment after code", rule, serviceFile, "log.info(\"waiting\"); // TimeUnit.SECONDS.sleep(2);");
+        findsNothing("block comment without stars", rule, serviceFile, "/*\nThread.sleep(1000);\n*/");
+        findsNothing("block comment with stars", rule, serviceFile, "/*\n * Thread.sleep(1000);\n */");
+        findsNothing("text in string", rule, serviceFile, "String msg = \"Thread.sleep(1000);\";");
+        findsNothing("unrelated service sleep method", rule, serviceFile, "myService.sleep(1000);");
+        findsNothing("unqualified sleep method", rule, serviceFile, "sleep(1000);");
+        findsNothing("custom Thread class", rule, serviceFile, "MyThread.sleep(1000);");
+        findsNothing("chained Thread name", rule, serviceFile, "foo.Thread.sleep(1000);");
+        findsNothing("different method name", rule, serviceFile, "Thread.sleepHelper(1000);");
+        findsNothing("non-TimeUnit enum variant", rule, serviceFile, "TimeUnit.CUSTOM.sleep(1);");
+        same("checks service java files", true, rule.checks(serviceFile));
+        same("checks controller java files", true, rule.checks(controllerFile));
+        same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
