@@ -1,5 +1,8 @@
 name: Spring Check
 description: Finds common beginner mistakes in Spring Boot projects
+branding:
+  icon: check-circle
+  color: green
 inputs:
   path:
     description: Folder to check
