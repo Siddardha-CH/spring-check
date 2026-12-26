@@ -32,6 +32,7 @@ public class Rules {
                 new ShowSqlRule(),
                 new StaticDateFormatRule(),
                 new ThreadSleepRule(),
-                new PermitAllPathsRule());
+                new PermitAllPathsRule(),
+                new OpenActuatorRule());
     }
 }
