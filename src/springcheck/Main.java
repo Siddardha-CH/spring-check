@@ -13,10 +13,11 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 
 public class Main {
+    static final String VERSION = "0.2.0";
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
     private static final Set<String> FORMATS = Set.of("text", "json", "sarif");
-    private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json|sarif] [--list-rules] [folder]";
+    private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json|sarif] [--list-rules] [--version] [folder]";
 
     static List<String> listRules() {
         return Rules.all().stream()
@@ -26,10 +27,17 @@ public class Main {
     }
 
     /** The command line after parse(). */
-    record Arguments(String format, boolean listRules, String folder) {
+    record Arguments(String format, boolean listRules, boolean version, String folder) {
     }
 
     public static void main(String[] args) throws IOException {
+        // --version wins over every other argument, wherever it appears.
+        for (String arg : args) {
+            if ("--version".equals(arg)) {
+                System.out.println("spring-check " + VERSION);
+                return;
+            }
+        }
         Arguments arguments;
         try {
             arguments = parse(args);
@@ -75,6 +83,7 @@ public class Main {
     static Arguments parse(String[] args) {
         String format = null;
         boolean listRules = false;
+        boolean version = false;
         String folder = null;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
@@ -89,6 +98,8 @@ public class Main {
                 if (!FORMATS.contains(format)) {
                     throw new IllegalArgumentException("Unknown format '" + format + "'. Use text, json or sarif.");
                 }
+            } else if ("--version".equals(arg)) {
+                version = true;
             } else if ("--list-rules".equals(arg)) {
                 // Only honored before the folder, as it always was.
                 if (folder == null) {
@@ -104,7 +115,7 @@ public class Main {
             // SARIF is a scan result; a list of rule names has no SARIF form.
             throw new IllegalArgumentException("--list-rules does not take --format sarif. Use text or json.");
         }
-        return new Arguments(format == null ? "text" : format, listRules, folder == null ? "." : folder);
+        return new Arguments(format == null ? "text" : format, listRules, version, folder == null ? "." : folder);
     }
 
     /** Prints on stdout as UTF-8, whatever the platform's default encoding is. */

@@ -1,6 +1,8 @@
 package springcheck;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,6 +32,7 @@ public class Tests {
         jsonOutput();
         sarifOutput();
         arguments();
+        version();
         countByRule();
         emptyCatch();
         catchThrowable();
@@ -598,26 +601,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -629,6 +632,30 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
+        same("version", new Main.Arguments("text", false, true, "."),
+                Main.parse(new String[] {"--version"}));
+        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+                Main.parse(new String[] {"proj", "--version"}));
+        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+                Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
+    }
+
+    private static void version() throws IOException {
+        Path dir = Files.createTempDirectory("spring-check-version");
+        Files.writeString(dir.resolve("Demo.java"), "class Demo { void run() { System.out.println(1); } }");
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured));
+            Main.main(new String[] {"--version", dir.toString()});
+            Main.main(new String[] {dir.toString(), "--version"});
+            Main.main(new String[] {"--format", "json", "--list-rules", dir.toString(), "--version"});
+        } finally {
+            System.setOut(original);
+        }
+        same("version prints one line and scans nothing, even with other arguments",
+                "spring-check 0.2.0\nspring-check 0.2.0\nspring-check 0.2.0\n",
+                captured.toString().replace("\r\n", "\n"));
     }
 
     private static String usageError(String... args) {
