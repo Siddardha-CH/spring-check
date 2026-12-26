@@ -467,3 +467,19 @@ private User findUser(long id) { ... }
 @Cacheable("users")
 public User findUser(long id) { ... }
 ```
+## headers-disabled
+
+Turns off Spring Security's default security headers, removing protections such as `X-Frame-Options` (clickjacking) and `X-Content-Type-Options`.
+
+**Before**
+
+```java
+http.headers().disable();
+http.headers(headers -> headers.disable());
+```
+
+**After**
+
+```java
+http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
+```

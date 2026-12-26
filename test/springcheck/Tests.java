@@ -66,6 +66,7 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        headersDisabled();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1189,4 +1190,18 @@ private static void debugLogging() {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+    private static void headersDisabled() {
+        Rule rule = new HeadersDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("headers disabled rule name", "headers-disabled", rule.name());
+        finds("headers disabled chained", rule, file, "http.headers().disable();", 1);
+        finds("headers disabled lambda", rule, file, "http.headers(headers -> headers.disable());", 1);
+        findsNothing("headers frame options configured", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("commented out", rule, file, "// http.headers().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
 }
