@@ -31,6 +31,7 @@ public class Rules {
                 new DataOnEntityRule(),
                 new ShowSqlRule(),
                 new StaticDateFormatRule(),
+                new ThreadSleepRule(),
                 new PermitAllPathsRule());
     }
 }
