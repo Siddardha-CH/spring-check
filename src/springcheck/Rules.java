@@ -37,6 +37,7 @@ public class Rules {
                 new SystemExitRule(),
                 new PrivateCacheableRule(),
                 new WeakHashRule(),
-                new ErrorMessageRule());
+                new ErrorMessageRule(),
+                new StaticValueRule());
     }
 }

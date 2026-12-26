@@ -45,6 +45,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `private-cacheable` | `@Cacheable`, `@CachePut` or `@CacheEvict` on a `private` method, which Spring's cache proxy silently ignores |
 | `weak-hash` | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
 | `error-message` | `server.error.include-message=always`, which sends exception messages to every client |
+| `static-value` | `@Value` on a `static` field, which Spring does not inject so it stays `null` or `0` |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
