@@ -40,6 +40,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `static-date-format` | A `static` `SimpleDateFormat` or `DateFormat` field, which is not thread-safe; use `DateTimeFormatter` instead |
 | `thread-sleep` | Detects blocking Thread.sleep and TimeUnit.sleep calls in application code while excluding test files and comments. |
 | `permit-all-paths` | `.requestMatchers("/**").permitAll()` or `.antMatchers("/**").permitAll()`, which lets everyone reach every endpoint without logging in |
+| `open-actuator` | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

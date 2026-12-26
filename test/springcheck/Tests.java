@@ -56,6 +56,7 @@ public class Tests {
         staticDateFormat();
         threadSleep();
         permitAllPaths();
+        openActuator();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -963,6 +964,35 @@ private static void debugLogging() {
                 ".requestMatchers(\"/**\").authenticated(); // was .permitAll()");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void openActuator() {
+        Rule rule = new OpenActuatorRule();
+        String file = "src/main/resources/application.properties";
+        finds("wildcard exposure", rule, file, "management.endpoints.web.exposure.include=*", 1);
+        finds("wildcard exposure with whitespace", rule, file, "management.endpoints.web.exposure.include = *", 1);
+        finds("wildcard exposure after comma", rule, file, "management.endpoints.web.exposure.include=health,*", 1);
+        finds("wildcard exposure after comma with space", rule, file, "management.endpoints.web.exposure.include=health, *", 1);
+        finds("wildcard exposure before comma", rule, file, "management.endpoints.web.exposure.include=*,health", 1);
+        finds("wildcard exposure at end of list", rule, file, "management.endpoints.web.exposure.include=health,info,*", 1);
+        finds("wildcard exposure with trailing comment", rule, file, "management.endpoints.web.exposure.include=health, * # exposed", 1);
+        finds("case-insensitive property key", rule, file, "MANAGEMENT.ENDPOINTS.WEB.EXPOSURE.INCLUDE = *", 1);
+        findsNothing("restricted endpoint list", rule, file, "management.endpoints.web.exposure.include=health,info");
+        findsNothing("hyphenated endpoint name", rule, file, "management.endpoints.web.exposure.include=health-check");
+        findsNothing("wildcard only inside trailing comment", rule, file, "management.endpoints.web.exposure.include=health,info # *");
+        findsNothing("commented-out wildcard", rule, file, "# management.endpoints.web.exposure.include=*");
+        findsNothing("exclamation commented-out wildcard", rule, file, "! management.endpoints.web.exposure.include=*");
+        findsNothing("exclude wildcard", rule, file, "management.endpoints.web.exposure.exclude=*");
+        findsNothing("unrelated property key", rule, file, "app.endpoints.web.exposure.include=*");
+        findsNothing("partial wildcard token", rule, file, "management.endpoints.web.exposure.include=health,foo*");
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile-specific properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("src/main/resources/bootstrap.properties"));
+        same("checks profile-specific bootstrap properties", true, rule.checks("src/main/resources/bootstrap-dev.properties"));
+        same("skips yml files", false, rule.checks("src/main/resources/application.yml"));
+        same("skips yaml files", false, rule.checks("src/main/resources/application.yaml"));
+        same("skips test config files", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
