@@ -48,6 +48,7 @@ public class Tests {
         h2Console();
         actuatorShowValues();
         eagerCollection();
+        openCors();
         objectMapperInMethod();
         openInView();
         debugLogging();
@@ -400,6 +401,25 @@ public class Tests {
         same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+        private static void openCors() {
+        Rule rule = new OpenCorsRule();
+        String file = "src/main/java/UserController.java";
+        finds("bare annotation", rule, file, "@CrossOrigin\npublic class UserController {}", 1);
+        finds("star value", rule, file, "@CrossOrigin(\"*\")", 1);
+        finds("star origins", rule, file, "@CrossOrigin(origins = \"*\")", 1);
+        finds("star among origins", rule, file,
+                "@CrossOrigin(origins = {\"https://example.com\", \"*\"})", 1);
+        finds("no origins named", rule, file, "@CrossOrigin(allowedHeaders = \"*\")", 1);
+        findsNothing("specific origin", rule, file, "@CrossOrigin(origins = \"https://example.com\")");
+        findsNothing("specific origins", rule, file,
+                "@CrossOrigin(origins = {\"https://example.com\", \"https://app.example.com\"})");
+        findsNothing("unnamed specific origin", rule, file, 
+                             "@CrossOrigin(\"https://example.com\")");
+        findsNothing("unnamed specific origins", rule, file,
+                             "@CrossOrigin({\"https://a.example\", \"https://b.example\"})");
+        findsNothing("comment", rule, file, "// @CrossOrigin");
+        same("skips test java files", false, rule.checks("src/test/java/UserControllerTest.java"));
+        }
 
     private static void databaseWithoutSsl() {
         Rule rule = new DatabaseWithoutSslRule();

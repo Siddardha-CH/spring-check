@@ -372,6 +372,26 @@ spring.h2.console.enabled=false
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
 
+
+## open-cors
+
+`@CrossOrigin` with no origin, or with `*`, lets any website call the API from a visitor's browser. Name the origins you trust instead.
+
+**Before**
+
+```java
+@CrossOrigin
+@CrossOrigin(origins = "*")
+```
+
+**After**
+
+```java
+@CrossOrigin(origins = "https://example.com")
+```
+
+This rule checks `.java` files. An annotation split over several lines is not checked yet.
+
 ## actuator-show-values
 
 The actuator `env` and `configprops` endpoints mask sensitive values by default. Setting `show-values` to `ALWAYS` prints passwords and tokens in plain text to anyone who can reach the endpoint.

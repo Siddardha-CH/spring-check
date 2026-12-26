@@ -40,6 +40,7 @@ public class Rules {
                 new ErrorMessageRule(),
                 new StaticValueRule(),
                 new UnlimitedUploadRule(),
-                new SecretInLogRule());
+                new SecretInLogRule(),
+                  new OpenCorsRule());
     }
 }
