@@ -58,6 +58,7 @@ public class Tests {
         permitAllPaths();
         openActuator();
         systemExit();
+        privateCacheable();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -373,6 +374,24 @@ public class Tests {
         findsNothing("text in a string", rule, file, "String a = \"System.exit(1)\";");
         findsNothing("spring application exit", rule, file, "SpringApplication.exit(context);");
         findsNothing("other class", rule, file, "FileSystem.exit(1);");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
+    private static void privateCacheable() {
+        Rule rule = new PrivateCacheableRule();
+        String file = "src/main/java/UserService.java";
+        finds("cacheable on private", rule, file,
+                "@Cacheable(\"users\")\nprivate User findUser(long id) { return null; }", 1);
+        finds("cache put on private", rule, file,
+                "@CachePut(\"users\")\nprivate User saveUser(User user) { return user; }", 1);
+        finds("cache evict on private", rule, file,
+                "@CacheEvict(\"users\")\nprivate void clearUsers() { }", 1);
+        finds("same line", rule, file,
+                "@Cacheable(\"users\") private User findUser(long id) { return null; }", 1);
+        findsNothing("cacheable on public", rule, file,
+                "@Cacheable(\"users\")\npublic User findUser(long id) { return null; }");
+        findsNothing("no annotation", rule, file, "private User findUser(long id) { return null; }");
         same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
