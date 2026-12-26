@@ -36,6 +36,7 @@ public class Rules {
                 new OpenActuatorRule(),
                 new SystemExitRule(),
                 new PrivateCacheableRule(),
-                new WeakHashRule());
+                new WeakHashRule(),
+                new ErrorMessageRule());
     }
 }
