@@ -42,6 +42,7 @@ public class Rules {
                 new UnlimitedUploadRule(),
                 new SecretInLogRule(),
                 new OpenCorsRule(),
-                new AutowiredStaticRule());
+                new AutowiredStaticRule(),
+                new HeadersDisabledRule());
     }
 }
