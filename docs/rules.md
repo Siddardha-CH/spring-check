@@ -427,3 +427,23 @@ spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
 
 Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
 The same check applies to `application.yml` and `application.yaml`.
+
+## swagger-in-prod
+
+Swagger UI lists every endpoint and lets anyone try them. It is useful in development but should be off in a production profile.
+
+**Before**
+
+```properties
+# in application-prod.properties
+springdoc.swagger-ui.enabled=true
+```
+
+**After**
+
+```properties
+# in application-prod.properties
+springdoc.swagger-ui.enabled=false
+```
+
+This rule only checks files named `application-prod.properties` or `application-production.properties`. Turning it on in `application.properties` is not flagged.

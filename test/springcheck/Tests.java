@@ -23,6 +23,7 @@ public class Tests {
         requestMappingAnyMethod();
         systemOut();       
         databaseWithoutSsl();
+        swaggerInProd();
         skipsBuildFolders();
         inlineIgnore();
         projectConfig();
@@ -339,6 +340,18 @@ public class Tests {
         findsNothing("comment", rule, file, "# spring.datasource.url=jdbc:mysql://db.example.com/app?useSSL=false");
         same("checks application yaml", true, rule.checks("src/main/resources/application.yml"));
         same("skips test config", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void swaggerInProd() {
+        Rule rule = new SwaggerInProdRule();
+        String prod = "src/main/resources/application-prod.properties";
+        finds("swagger on in prod", rule, prod, "springdoc.swagger-ui.enabled=true", 1);
+        finds("production profile", rule, "src/main/resources/application-production.properties", "springdoc.swagger-ui.enabled = true", 1);
+        findsNothing("swagger off in prod", rule, prod, "springdoc.swagger-ui.enabled=false");
+        findsNothing("comment", rule, prod, "# springdoc.swagger-ui.enabled=true");
+        same("skips default settings", false, rule.checks("src/main/resources/application.properties"));
+        same("skips dev profile", false, rule.checks("src/main/resources/application-dev.properties"));
+        same("checks prod profile", true, rule.checks(prod));
     }
 
     private static void skipsBuildFolders() throws IOException {

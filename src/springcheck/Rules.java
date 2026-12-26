@@ -26,6 +26,7 @@ public class Rules {
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
                 new DatabaseWithoutSslRule(),
-                new DebugLoggingRule());
+                new DebugLoggingRule(),
+                new SwaggerInProdRule());
     }
 }
