@@ -65,6 +65,7 @@ public class Tests {
         staticValue();
         unlimitedUpload();
         secretInLog();
+        autowiredStatic();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1123,6 +1124,39 @@ private static void debugLogging() {
                 "@Value(\"${app.name}\")\npublic static void setName(String name) {}");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/AppConfigTest.java"));
+    }
+
+    private static void autowiredStatic() {
+        Rule rule = new AutowiredStaticRule();
+        String file = "src/main/java/Service.java";
+        same("static autowiring rule name", "autowired-static", rule.name());
+        finds("static field below Autowired", rule, file, "@Autowired\nprivate static UserService userService;", 2);
+        finds("static field next to Autowired", rule, file, "@Autowired private static Clock clock;", 1);
+        finds("optional injection with qualifier", rule, file,
+                "@Autowired(required = false)\n@Qualifier(\"main\")\nprivate static Map<String, User> users;", 3);
+        finds("other annotation on the same line", rule, file, "@Deprecated @Autowired static final Clock clock = null;", 1);
+        finds("comment after annotation", rule, file,
+                "@Autowired /* required */\nprivate static Clock clock;", 2);
+        finds("qualified annotation with spaces", rule, file,
+                "@org.springframework.beans.factory.annotation.Autowired (required = false) static Clock clock;", 1);
+        finds("initializer on the next line", rule, file,
+                "@Autowired\nprivate static Clock clock =\n    Clock.systemUTC();", 2);
+        finds("comment marker in a literal", rule, file,
+                "String marker = \"/*\";\n@Autowired private static Clock clock;", 2);
+        findsNothing("instance field", rule, file, "@Autowired\nprivate UserService userService;");
+        findsNothing("static logger without Autowired", rule, file,
+                "private static final Logger log = LoggerFactory.getLogger(X.class);");
+        findsNothing("annotation belongs to the first field", rule, file,
+                "@Autowired private Clock clock;\nprivate static Clock other;");
+        findsNothing("static setter", rule, file, "@Autowired\npublic static void setClock(Clock clock) {}");
+        findsNothing("similarly named annotation", rule, file, "@AutowiredExtra private static Clock clock;");
+        findsNothing("commented field", rule, file, "/*\n@Autowired\nprivate static Clock clock;\n*/");
+        findsNothing("comment starts after code", rule, file,
+                "int x; /*\n@Autowired private static Clock clock;\n*/");
+        findsNothing("field name containing static", rule, file, "@Autowired private Clock staticClock;");
+        same("checks production Java", true, rule.checks(file));
+        same("skips test Java", false, rule.checks("src/test/java/ServiceTest.java"));
+        same("skips non-Java files", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void readmeListsEveryRule() throws IOException {
