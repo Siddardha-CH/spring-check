@@ -1,6 +1,8 @@
 # Spring Check
 
-> **Contributor giveaway:** get a pull request merged and get a free week of Claude Pro. 9 passes. [How it works →](https://github.com/Siddardha-CH/spring-check/issues/31)
+[![Good first issues](https://img.shields.io/github/issues/Siddardha-CH/spring-check/good%20first%20issue?label=good%20first%20issues&color=7057ff)](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue)
+[![Contributors](https://img.shields.io/github/contributors/Siddardha-CH/spring-check)](https://github.com/Siddardha-CH/spring-check/graphs/contributors)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Finds common beginner mistakes in Spring Boot projects and shows them on your pull request.
 
@@ -19,13 +21,27 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`system-out`](docs/rules.md#system-out) | `System.out.println` instead of a logger |
 | [`open-requests`](docs/rules.md#open-requests) | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | [`empty-catch`](docs/rules.md#empty-catch) | An empty catch block that silently ignores an exception |
+| `catch-throwable` | `catch (Throwable t)`, which also catches `OutOfMemoryError` and `StackOverflowError` |
 | `plain-text-passwords` | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
 | [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 | [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |
 | `eager-collection` | `fetch = FetchType.EAGER` on a `@OneToMany` or `@ManyToMany` collection, loaded on every read |
+| [`exception-without-cause`](docs/rules.md#exception-without-cause) | Throwing a new exception with only `e.getMessage()` loses the original stack trace |
 | [`sql-concatenation`](docs/rules.md#sql-concatenation) | SQL built by adding a value to a string in the first argument of a call such as `queryForList` or `createQuery`, which lets user input change the query. A constant such as `TABLE_NAME` is flagged too. Not checked: calls that span several lines (including text blocks), and SQL built in a variable before the call |
 | [`transactional-self-call`](docs/rules.md#transactional-self-call) | A `@Transactional` method called from inside its own class (`save(x)` or `this.save(x)`), which skips the proxy so no transaction starts. Misses calls when the name is overloaded or declared in two classes in one file, since it skips those names |
+| `object-mapper-in-method` | `new ObjectMapper()` inside a method, rebuilt on every call instead of injecting the configured bean |
 | [`h2-console`](docs/rules.md#h2-console) | `spring.h2.console.enabled=true`, which serves a web page that can run any SQL on the database |
+| [`actuator-show-values`](docs/rules.md#actuator-show-values) | Actuator `env` or `configprops` set to show the values of secrets to everyone |
+| [`open-in-view`](docs/rules.md#open-in-view) | `spring.jpa.open-in-view=true`, which keeps a database connection open for the whole web request |
+| [`database-without-ssl`](docs/rules.md#database-without-ssl) | A database URL with SSL turned off (`ssl=false` or `sslmode=disable`), so traffic to the database is not encrypted |
+| `debug-logging` | `logging.level.root=DEBUG` or `TRACE`, which floods the logs in production |
+| `data-on-entity` | Lombok `@Data` on an `@Entity`, so equals, hashCode and toString use every field and can load lazy collections or loop forever |
+| `show-sql` | `spring.jpa.show-sql=true`, which prints SQL statements to the console |
+| `static-date-format` | A `static` `SimpleDateFormat` or `DateFormat` field, which is not thread-safe; use `DateTimeFormatter` instead |
+| `thread-sleep` | Detects blocking Thread.sleep and TimeUnit.sleep calls in application code while excluding test files and comments. |
+| `permit-all-paths` | `.requestMatchers("/**").permitAll()` or `.antMatchers("/**").permitAll()`, which lets everyone reach every endpoint without logging in |
+| `open-actuator` | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
+| `private-cacheable` | `@Cacheable`, `@CachePut` or `@CacheEvict` on a `private` method, which Spring's cache proxy silently ignores |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
@@ -43,13 +59,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
 ```
 
 If your Spring project is in a subfolder, add its path:
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
         with:
           path: backend
 ```
@@ -61,7 +77,7 @@ The check fails if it finds a problem.
 To report problems without failing the build, set `fail-on-problems` to `false` (it defaults to `true`):
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.2.0
+      - uses: Siddardha-CH/spring-check@v0.3.0
         with:
           fail-on-problems: false
 ```
@@ -90,6 +106,12 @@ To list all available rules in alphabetical order without scanning any files:
 
 ```bash
 java -cp out springcheck.Main --list-rules
+```
+
+To print the version without scanning any files:
+
+```bash
+java -cp out springcheck.Main --version
 ```
 
 ## JSON output
@@ -128,7 +150,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Get Spring Check
-        run: git clone --depth 1 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
+        run: git clone --depth 1 --branch v0.3.0 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
       - name: Compile Spring Check
         run: javac -d "$RUNNER_TEMP/classes" "$RUNNER_TEMP"/spring-check/src/springcheck/*.java
       - name: Run Spring Check
@@ -140,7 +162,7 @@ jobs:
           sarif_file: spring-check.sarif
 ```
 
-The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The latest release, v0.2.0, has no SARIF output, so the workflow clones the default branch; once a release includes `--format sarif`, clone that tag instead. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
+The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.3.0 tag, the first release with `--format sarif`. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
 
 ## Ignoring a line
 
@@ -172,5 +194,15 @@ Spring Check reads your code line by line, so it can miss problems or flag somet
 ## Contributing
 
 Beginners are welcome. Each rule is one small Java class, so adding one makes a good first pull request. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+1. Pick an open [good first issue](https://github.com/Siddardha-CH/spring-check/labels/good%20first%20issue). Each one says what should and should not be found.
+2. Comment on it to claim it, and it will be assigned to you.
+3. Copy an existing rule, add your tests, and open a pull request.
+
+Thank you to everyone who has contributed:
+
+<a href="https://github.com/Siddardha-CH/spring-check/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Siddardha-CH/spring-check" alt="Contributors to spring-check" />
+</a>
 
 Built with help from Claude. Licensed under [MIT](LICENSE).
