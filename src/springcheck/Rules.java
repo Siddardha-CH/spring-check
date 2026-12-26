@@ -41,6 +41,7 @@ public class Rules {
                 new StaticValueRule(),
                 new UnlimitedUploadRule(),
                 new SecretInLogRule(),
-                  new OpenCorsRule());
+                new OpenCorsRule(),
+                new AutowiredStaticRule());
     }
 }

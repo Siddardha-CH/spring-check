@@ -49,6 +49,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `static-value` | `@Value` on a `static` field, which Spring does not inject so it stays `null` or `0` |
 | `unlimited-upload` | `spring.servlet.multipart.max-file-size=-1` or `max-request-size=-1`, which lets anyone upload a file of any size |
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
+| `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
