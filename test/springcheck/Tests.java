@@ -1,6 +1,8 @@
 package springcheck;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,7 +23,8 @@ public class Tests {
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
-        systemOut();
+        systemOut();       
+        databaseWithoutSsl();
         skipsBuildFolders();
         inlineIgnore();
         projectConfig();
@@ -29,18 +32,32 @@ public class Tests {
         jsonOutput();
         sarifOutput();
         arguments();
+        version();
         countByRule();
         emptyCatch();
+        catchThrowable();
         openRequests();
         plainTextPasswords();
         listRules();
         readmeListsEveryRule();
         errorStacktrace();
         printStackTrace();
+        exceptionWithoutCause();
         sqlConcatenation();
         transactionalSelfCall();
         h2Console();
+        actuatorShowValues();
         eagerCollection();
+        objectMapperInMethod();
+        openInView();
+        debugLogging();
+        dataOnEntity();
+        showSql();
+        staticDateFormat();
+        threadSleep();
+        permitAllPaths();
+        openActuator();
+        systemExit();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -89,6 +106,30 @@ public class Tests {
         same("skips test code", false, rule.checks("src/test/java/com/example/SecurityConfigTest.java"));
     }
 
+
+    private static void showSql() {
+        Rule rule = new ShowSqlRule();
+        String file = "src/main/resources/application.properties";
+        finds("show-sql enabled in properties", rule, file, "server.port=8080\nspring.jpa.show-sql=true", 2);
+        finds("show-sql enabled with spaces", rule, file, "spring.jpa.show-sql = TRUE", 1);
+        finds("show-sql enabled in nested yaml", rule, "application.yml",
+                "spring:\n  jpa:\n    show-sql: true", 3);
+        finds("show-sql on one yaml line", rule, "application-prod.yaml",
+                "spring.jpa.show-sql: \"true\" # debug", 1);
+        finds("show-sql short yaml key", rule, "application.yml", "show-sql: true", 1);
+        findsNothing("show-sql disabled in properties", rule, file, "spring.jpa.show-sql=false");
+        findsNothing("show-sql disabled in yaml", rule, "application.yml", "show-sql: false");
+        findsNothing("commented show-sql", rule, file, "#spring.jpa.show-sql=true");
+        findsNothing("commented yaml show-sql", rule, "application.yml", "# show-sql: true");
+        findsNothing("unrelated setting", rule, file, "app.show-sql=true");
+        findsNothing("not a boolean true", rule, file, "spring.jpa.show-sql=truex");
+        findsNothing("unrelated true value", rule, "application.yml", "show-sql: truex");
+        same("checks profile properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap yaml", true, rule.checks("bootstrap.yaml"));
+        same("skips test show-sql settings", false, rule.checks("src/test/resources/application.yml"));
+        same("skips unrelated configuration", false, rule.checks("other.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
 
     private static void fieldInjection() {
         Rule rule = new FieldInjectionRule();
@@ -182,6 +223,22 @@ public class Tests {
         findsNothing("method name without dot", rule, file, "private void printStackTrace() {}");
         same("skips test java files", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void exceptionWithoutCause() {
+        Rule rule = new ExceptionWithoutCauseRule();
+        String file = "src/main/java/OrderService.java";
+        finds("message without cause", rule, file,
+                "} catch (IOException e) {\n    throw new IllegalStateException(e.getMessage());\n}", 2);
+        finds("qualified type and spaces", rule, file,
+                "throw new java.lang.RuntimeException( ex.getMessage() );", 1);
+        findsNothing("message and cause", rule, file, "throw new IllegalStateException(e.getMessage(), e);");
+        findsNothing("context and cause", rule, file, "throw new IllegalStateException(\"Could not read the file\", e);");
+        findsNothing("cause alone", rule, file, "throw new RuntimeException(e);");
+        findsNothing("comment", rule, file, "// throw new RuntimeException(e.getMessage());");
+        findsNothing("string", rule, file, "String example = \"throw new RuntimeException(e.getMessage());\";");
+        same("skips tests", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips other file types", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void sqlConcatenation() {
@@ -302,6 +359,37 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void systemExit() {
+        Rule rule = new SystemExitRule();
+        String file = "src/main/java/UserService.java";
+        finds("exit with a failure code", rule, file, "int a = 1;\nSystem.exit(1);", 2);
+        finds("exit with zero", rule, file, "System.exit(0);", 1);
+        finds("exit after a condition", rule, file, "if (bad) System.exit(2);", 1);
+        findsNothing("comment", rule, file, "// System.exit(1);");
+        findsNothing("comment after code", rule, file, "log.info(a); // System.exit(1);");
+        findsNothing("block comment", rule, file, "/*\n * System.exit(1);\n */");
+        findsNothing("text in a string", rule, file, "String a = \"System.exit(1)\";");
+        findsNothing("spring application exit", rule, file, "SpringApplication.exit(context);");
+        findsNothing("other class", rule, file, "FileSystem.exit(1);");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
+    private static void databaseWithoutSsl() {
+        Rule rule = new DatabaseWithoutSslRule();
+        String file = "src/main/resources/application.properties";
+        finds("useSSL=false", rule, file, "spring.datasource.url=jdbc:mysql://db.example.com:3306/app?useSSL=false", 1);
+        finds("sslmode=disable", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=disable", 1);
+        finds("yaml url", rule, "src/main/resources/application.yml", "spring:\n  datasource:\n    url: jdbc:postgresql://db.example.com/app?ssl=false", 3);
+        findsNothing("ssl on", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com/app?sslmode=require");
+        findsNothing("no ssl setting", rule, file, "spring.datasource.url=jdbc:postgresql://db.example.com/app");
+        findsNothing("localhost", rule, file, "spring.datasource.url=jdbc:postgresql://localhost:5432/app?sslmode=disable");
+        findsNothing("127.0.0.1", rule, file, "spring.datasource.url=jdbc:mysql://127.0.0.1:3306/app?useSSL=false");
+        findsNothing("comment", rule, file, "# spring.datasource.url=jdbc:mysql://db.example.com/app?useSSL=false");
+        same("checks application yaml", true, rule.checks("src/main/resources/application.yml"));
+        same("skips test config", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void skipsBuildFolders() throws IOException {
@@ -531,26 +619,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -562,6 +650,30 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
+        same("version", new Main.Arguments("text", false, true, "."),
+                Main.parse(new String[] {"--version"}));
+        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+                Main.parse(new String[] {"proj", "--version"}));
+        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+                Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
+    }
+
+    private static void version() throws IOException {
+        Path dir = Files.createTempDirectory("spring-check-version");
+        Files.writeString(dir.resolve("Demo.java"), "class Demo { void run() { System.out.println(1); } }");
+        PrintStream original = System.out;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(captured));
+            Main.main(new String[] {"--version", dir.toString()});
+            Main.main(new String[] {dir.toString(), "--version"});
+            Main.main(new String[] {"--format", "json", "--list-rules", dir.toString(), "--version"});
+        } finally {
+            System.setOut(original);
+        }
+        same("version prints one line and scans nothing, even with other arguments",
+                "spring-check 0.3.0\nspring-check 0.3.0\nspring-check 0.3.0\n",
+                captured.toString().replace("\r\n", "\n"));
     }
 
     private static String usageError(String... args) {
@@ -614,6 +726,18 @@ public class Tests {
 
     }
 
+    private static void catchThrowable() {
+        Rule rule = new CatchThrowableRule();
+        String file = "src/main/java/UserService.java";
+
+        finds("catch Throwable", rule, file, "} catch (Throwable t) {", 1);
+        finds("catch final Throwable", rule, file, "catch (final Throwable e) {", 1);
+        findsNothing("catch Exception", rule, file, "} catch (Exception e) {");
+        findsNothing("commented catch Throwable", rule, file, "// catch (Throwable t)");
+        findsNothing("custom Throwable-named type", rule, file, "} catch (MyThrowable t) {");
+        same("skips test files", false, rule.checks("src/test/java/UserServiceTest.java"));
+    }
+
     private static void openRequests() {
         Rule rule = new OpenRequestsRule();
         String file = "src/main/java/SecurityConfig.java";
@@ -645,6 +769,61 @@ public class Tests {
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
+    private static void actuatorShowValues() {
+        Rule rule = new ActuatorShowValuesRule();
+        String properties = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
+        finds("env show-values always", rule, properties,
+                "management.endpoint.env.show-values=ALWAYS", 1);
+        finds("configprops show-values always", rule, properties,
+                "management.endpoint.configprops.show-values=always", 1);
+        finds("env show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: always", 4);
+        finds("configprops show-values always in nested yaml", rule, yaml,
+                "management:\n  endpoint:\n    configprops:\n      show-values: ALWAYS", 4);
+        findsNothing("env show-values when authorized", rule, properties,
+                "management.endpoint.env.show-values=WHEN_AUTHORIZED");
+        findsNothing("configprops show-values never", rule, properties,
+                "management.endpoint.configprops.show-values=never");
+        findsNothing("yaml show-values when authorized", rule, yaml,
+                "management:\n  endpoint:\n    env:\n      show-values: when_authorized");
+        same("checks properties", true, rule.checks(properties));
+        same("checks yaml", true, rule.checks(yaml));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/App.java"));
+    }
+
+    private static void openInView() {
+        Rule rule = new OpenInViewRule();
+        String file = "src/main/resources/application.properties";
+        finds("open in view in properties", rule, file, "spring.jpa.open-in-view=true", 1);
+        finds("open in view in nested yaml", rule, "application.yml",
+                "spring:\n  jpa:\n    open-in-view: true", 3);
+        finds("open in view on one yaml line", rule, "application-prod.yaml",
+                "spring.jpa.open-in-view: \"true\" # todo", 1);
+        findsNothing("open in view off", rule, file, "spring.jpa.open-in-view=false");
+        findsNothing("open in view off in yaml", rule, "application.yml", "    open-in-view: false");
+        findsNothing("commented open in view", rule, file, "#spring.jpa.open-in-view=true");
+        findsNothing("other jpa setting", rule, file, "spring.jpa.show-sql=true");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+private static void debugLogging() {
+        Rule rule = new DebugLoggingRule();
+        String file = "src/main/resources/application.properties";
+        finds("root debug", rule, file, "logging.level.root=DEBUG", 1);
+        finds("root trace lower case", rule, file, "logging.level.root=trace", 1);
+        finds("root debug with spaces", rule, file, "logging.level.root = Debug", 1);
+        findsNothing("root info", rule, file, "logging.level.root=INFO");
+        findsNothing("package debug", rule, file, "logging.level.com.example=DEBUG");
+        findsNothing("commented root debug", rule, file, "# logging.level.root=DEBUG");
+        same("checks properties", true, rule.checks(file));
+        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
     private static void eagerCollection() {
         Rule rule = new EagerCollectionRule();
         String file = "src/main/java/Order.java";
@@ -670,6 +849,25 @@ public class Tests {
         same("skips test files", false, rule.checks("src/test/java/OrderTest.java"));
     }
 
+    private static void objectMapperInMethod() {
+        Rule rule = new ObjectMapperInMethodRule();
+        String file = "src/main/java/OrderService.java";
+        finds("new mapper in method", rule, file,
+                "public Order read(String json) throws Exception {\n        return new ObjectMapper().readValue(json, Order.class);\n    }", 2);
+        finds("local variable in method", rule, file,
+                "    void save() {\n        ObjectMapper mapper = new ObjectMapper();\n    }", 2);
+        findsNothing("static final field", rule, file,
+                "    private static final ObjectMapper MAPPER = new ObjectMapper();");
+        findsNothing("instance field", rule, file,
+                "    private final ObjectMapper mapper = new ObjectMapper();");
+        findsNothing("injected bean", rule, file,
+                "    public OrderService(ObjectMapper mapper) {\n        this.mapper = mapper;\n    }");
+        findsNothing("comment", rule, file, "        // new ObjectMapper() would be slow here");
+        findsNothing("string", rule, file, "        String note = \"new ObjectMapper()\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/OrderServiceTest.java"));
+    }
+
     private static void listRules() {
         List<String> names = Main.listRules();
 
@@ -687,6 +885,133 @@ public class Tests {
                 registeredNames.size(), names.size());
     }
     
+    private static void dataOnEntity() {
+        Rule rule = new DataOnEntityRule();
+        String file = "src/main/java/Order.java";
+        finds("data on entity", rule, file, "@Data\n@Entity\npublic class Order {", 1);
+        finds("data after entity", rule, file, "@Entity\n@Data\npublic class Order {", 2);
+        findsNothing("getter and setter on entity", rule, file, "@Getter\n@Setter\n@Entity\npublic class Order {");
+        findsNothing("data without entity", rule, file, "@Data\npublic class OrderDto {");
+        same("skips test files", false, rule.checks("src/test/java/Order.java"));
+    }
+
+    private static void staticDateFormat() {
+        Rule rule = new StaticDateFormatRule();
+        String file = "src/main/java/DateUtils.java";
+        finds("private static final SimpleDateFormat", rule, file,
+                "private static final SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        finds("static DateFormat", rule, file,
+                "static DateFormat format = new SimpleDateFormat(\"dd/MM\");", 1);
+        finds("final static order", rule, file,
+                "private final static SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        finds("fully qualified type", rule, file,
+                "public static final java.text.SimpleDateFormat FORMAT = new java.text.SimpleDateFormat(\"yyyy-MM-dd\");", 1);
+        findsNothing("instance field", rule, file,
+                "private final SimpleDateFormat format = new SimpleDateFormat(\"yyyy-MM-dd\");");
+        findsNothing("DateTimeFormatter", rule, file,
+                "private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern(\"yyyy-MM-dd\");");
+        findsNothing("ThreadLocal wrapper", rule, file,
+                "private static final ThreadLocal<SimpleDateFormat> FORMAT = new ThreadLocal<>();");
+        findsNothing("static factory method", rule, file,
+                "static SimpleDateFormat newFormat() { return new SimpleDateFormat(\"yyyy-MM-dd\"); }");
+        findsNothing("comment", rule, file,
+                "// private static final SimpleDateFormat FORMAT = new SimpleDateFormat(\"yyyy-MM-dd\");");
+        findsNothing("string", rule, file,
+                "String note = \"static SimpleDateFormat format = null;\";");
+        same("suggests DateTimeFormatter", true,
+                rule.run(file, List.of("static SimpleDateFormat format = new SimpleDateFormat(\"yyyy-MM-dd\");"))
+                        .get(0).message().contains("DateTimeFormatter"));
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/DateUtilsTest.java"));
+    }
+
+    private static void threadSleep() {
+        Rule rule = new ThreadSleepRule();
+        String serviceFile = "src/main/java/OrderService.java";
+        String controllerFile = "src/main/java/OrderController.java";
+        finds("Thread.sleep call", rule, serviceFile, "Thread.sleep(1000);", 1);
+        finds("TimeUnit.SECONDS.sleep call", rule, controllerFile, "TimeUnit.SECONDS.sleep(2);", 1);
+        finds("TimeUnit.MILLISECONDS.sleep call", rule, serviceFile, "TimeUnit.MILLISECONDS.sleep(500);", 1);
+        finds("Thread.sleep with space before paren", rule, serviceFile, "Thread.sleep (100);", 1);
+        finds("qualified TimeUnit sleep call", rule, serviceFile,
+                "java.util.concurrent.TimeUnit.MINUTES.sleep(1);", 1);
+        finds("sleep after string containing comment marker", rule, serviceFile,
+                "String a = \"x // y\"; Thread.sleep(1000);", 1);
+        finds("sleep after quote char", rule, serviceFile, "if (c == '\"') Thread.sleep(1000);", 1);
+        finds("sleep after inline block comment", rule, serviceFile, "/* note */ Thread.sleep(1000);", 1);
+        finds("sleep after block comment marker in string", rule, serviceFile,
+                "String a = \"/*\";\nThread.sleep(1000);", 2);
+        finds("sleep after multi-line block comment closes", rule, serviceFile,
+                "/*\nnote\n*/ Thread.sleep(1000);", 3);
+        findsNothing("single-line comment", rule, serviceFile, "// Thread.sleep(1000);");
+        findsNothing("comment after code", rule, serviceFile, "log.info(\"waiting\"); // TimeUnit.SECONDS.sleep(2);");
+        findsNothing("block comment without stars", rule, serviceFile, "/*\nThread.sleep(1000);\n*/");
+        findsNothing("block comment with stars", rule, serviceFile, "/*\n * Thread.sleep(1000);\n */");
+        findsNothing("text in string", rule, serviceFile, "String msg = \"Thread.sleep(1000);\";");
+        findsNothing("unrelated service sleep method", rule, serviceFile, "myService.sleep(1000);");
+        findsNothing("unqualified sleep method", rule, serviceFile, "sleep(1000);");
+        findsNothing("custom Thread class", rule, serviceFile, "MyThread.sleep(1000);");
+        findsNothing("chained Thread name", rule, serviceFile, "foo.Thread.sleep(1000);");
+        findsNothing("different method name", rule, serviceFile, "Thread.sleepHelper(1000);");
+        findsNothing("non-TimeUnit enum variant", rule, serviceFile, "TimeUnit.CUSTOM.sleep(1);");
+        same("checks service java files", true, rule.checks(serviceFile));
+        same("checks controller java files", true, rule.checks(controllerFile));
+        same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
+        same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void permitAllPaths() {
+        Rule rule = new PermitAllPathsRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("requestMatchers permitAll", rule, file,
+                ".requestMatchers(\"/**\").permitAll()", 1);
+        finds("antMatchers permitAll", rule, file,
+                ".antMatchers(\"/**\").permitAll()", 1);
+        finds("spaces in the chain", rule, file,
+                ".requestMatchers( \"/**\" ) .permitAll ()", 1);
+        finds("permitAll on the next line", rule, file,
+                ".requestMatchers(\"/**\")\n        .permitAll()", 1);
+        findsNothing("public paths only", rule, file,
+                ".requestMatchers(\"/public/**\").permitAll()");
+        findsNothing("every path authenticated", rule, file,
+                ".requestMatchers(\"/**\").authenticated()");
+        findsNothing("comment", rule, file,
+                "// .requestMatchers(\"/**\").permitAll()");
+        findsNothing("comment after code", rule, file,
+                ".requestMatchers(\"/**\").authenticated(); // was .permitAll()");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void openActuator() {
+        Rule rule = new OpenActuatorRule();
+        String file = "src/main/resources/application.properties";
+        finds("wildcard exposure", rule, file, "management.endpoints.web.exposure.include=*", 1);
+        finds("wildcard exposure with whitespace", rule, file, "management.endpoints.web.exposure.include = *", 1);
+        finds("wildcard exposure after comma", rule, file, "management.endpoints.web.exposure.include=health,*", 1);
+        finds("wildcard exposure after comma with space", rule, file, "management.endpoints.web.exposure.include=health, *", 1);
+        finds("wildcard exposure before comma", rule, file, "management.endpoints.web.exposure.include=*,health", 1);
+        finds("wildcard exposure at end of list", rule, file, "management.endpoints.web.exposure.include=health,info,*", 1);
+        finds("wildcard exposure with trailing comment", rule, file, "management.endpoints.web.exposure.include=health, * # exposed", 1);
+        finds("case-insensitive property key", rule, file, "MANAGEMENT.ENDPOINTS.WEB.EXPOSURE.INCLUDE = *", 1);
+        findsNothing("restricted endpoint list", rule, file, "management.endpoints.web.exposure.include=health,info");
+        findsNothing("hyphenated endpoint name", rule, file, "management.endpoints.web.exposure.include=health-check");
+        findsNothing("wildcard only inside trailing comment", rule, file, "management.endpoints.web.exposure.include=health,info # *");
+        findsNothing("commented-out wildcard", rule, file, "# management.endpoints.web.exposure.include=*");
+        findsNothing("exclamation commented-out wildcard", rule, file, "! management.endpoints.web.exposure.include=*");
+        findsNothing("exclude wildcard", rule, file, "management.endpoints.web.exposure.exclude=*");
+        findsNothing("unrelated property key", rule, file, "app.endpoints.web.exposure.include=*");
+        findsNothing("partial wildcard token", rule, file, "management.endpoints.web.exposure.include=health,foo*");
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile-specific properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("src/main/resources/bootstrap.properties"));
+        same("checks profile-specific bootstrap properties", true, rule.checks("src/main/resources/bootstrap-dev.properties"));
+        same("skips yml files", false, rule.checks("src/main/resources/application.yml"));
+        same("skips yaml files", false, rule.checks("src/main/resources/application.yaml"));
+        same("skips test config files", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
+
     private static void readmeListsEveryRule() throws IOException {
         List<String> tableRules = Files.readAllLines(Path.of("README.md")).stream()
                 .filter(line -> line.startsWith("| `") || line.startsWith("| [`"))
