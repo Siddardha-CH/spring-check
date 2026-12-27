@@ -190,6 +190,20 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        finds("list of dtos without valid", rule, file, "public void save(@RequestBody List<Order> orders) {", 1);
+        finds("options and dto without valid", rule, file,
+                "public void save(@RequestBody(required = false) Order order) {", 1);
+        findsNothing("string body", rule, file, "public void save(@RequestBody String text) {");
+        findsNothing("map body", rule, file, "public void save(@RequestBody Map<String, Object> values) {");
+        findsNothing("json node body", rule, file, "public void save(@RequestBody JsonNode json) {");
+        findsNothing("object node body", rule, file, "public void save(@RequestBody ObjectNode json) {");
+        findsNothing("set of ids body", rule, file, "public void delete(@RequestBody Set<Long> ids) {");
+        findsNothing("list of strings body", rule, file, "public void save(@RequestBody List<String> names) {");
+        findsNothing("byte array body", rule, file, "public void save(@RequestBody byte[] data) {");
+        findsNothing("object body", rule, file, "public void save(@RequestBody Object value) {");
+        findsNothing("options and string body", rule, file,
+                "public void save(@RequestBody(required = false) String text) {");
+        findsNothing("final string body", rule, file, "public void save(@RequestBody final String text) {");
     }
 
     private static void requestMappingAnyMethod() {
