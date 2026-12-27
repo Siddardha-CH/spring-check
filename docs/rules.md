@@ -550,3 +550,21 @@ http.csrf(AbstractHttpConfigurer::disable);
 ```java
 http.csrf(Customizer.withDefaults());
 ```
+
+## secret-in-log
+
+Writing a password, secret or token to a log file exposes the value to everyone who can read the logs, long after the request has finished.
+
+**Before**
+
+```java
+log.info("Login token: {}", token);
+```
+
+**After**
+
+```java
+log.info("Login for user {}", userId);
+```
+
+Logging only the name or id of a secret, such as `secretId` or `token.getName()`, is not reported, because no secret value is written.
