@@ -133,6 +133,8 @@ public User create(@Valid @RequestBody CreateUserRequest request) {
 
 Use a validation provider (for example, Spring Boot's validation starter) and define constraints on the request DTO.
 
+Types with nothing to validate, such as `String`, `Map`, `JsonNode` or `Set<Long>`, are not reported, because `@Valid` would check no fields on them.
+
 ## request-mapping-any-method
 
 A method-level mapping without an HTTP method restriction can route unexpected request methods to the same handler.
