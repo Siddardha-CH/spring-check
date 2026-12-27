@@ -1349,9 +1349,23 @@ public class Tests {
         finds("token concatenated", rule, file, "logger.debug(\"token=\" + token);", 1);
         finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
         finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
+        finds("access token getter", rule, file,
+                "log.info(\"Access token: {}\", request.getAccessToken());", 1);
+        finds("name and value together", rule, file,
+                "log.debug(\"{}={}\", token.getName(), token.getValue());", 1);
         findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
         findsNothing("word only in the message", rule, file,
                 "log.warn(\"Password reset requested for {}\", user);");
+        findsNothing("secret id", rule, file,
+                "log.trace(\"Executing deleteSecret [{}]\", secretId);");
+        findsNothing("cookie name", rule, file,
+                "log.debug(\"created cookie '{}'\", accessTokenCookie.getName());");
+        findsNothing("token counter", rule, file,
+                "log.info(\"Total tokens spent: {}\", totalTokenCounter.get());");
+        findsNothing("secret name and token type", rule, file,
+                "log.info(\"{} {}\", secretName, tokenType);");
+        findsNothing("token ids", rule, file, "log.info(\"{}\", tokenIds);");
+        findsNothing("secret get id", rule, file, "log.info(\"{}\", secret.getId());");
         findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");
         findsNothing("not a log call", rule, file, "audit.record(password);");
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
