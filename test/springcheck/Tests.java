@@ -82,6 +82,7 @@ public class Tests {
         optionalField();
         readOnlyWrite();
         enableWebMvc();
+        shutdownEndpoint();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1221,6 +1222,25 @@ public class Tests {
         same("checks properties", true, rule.checks(file));
         same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void shutdownEndpoint() {
+        Rule rule = new ShutdownEndpointRule();
+        String file = "src/main/resources/application.properties";
+        finds("shutdown enabled", rule, file, "management.endpoint.shutdown.enabled=true", 1);
+        finds("shutdown unrestricted", rule, file, "management.endpoint.shutdown.access=unrestricted", 1);
+        finds("shutdown enabled in upper case with spaces", rule, file,
+                "server.port=8080\nmanagement.endpoint.shutdown.enabled = TRUE", 2);
+        finds("shutdown unrestricted in upper case", rule, file, "management.endpoint.shutdown.access=UNRESTRICTED", 1);
+        findsNothing("shutdown disabled", rule, file, "management.endpoint.shutdown.enabled=false");
+        findsNothing("shutdown access none", rule, file, "management.endpoint.shutdown.access=none");
+        findsNothing("other endpoint enabled", rule, file, "management.endpoint.health.enabled=true");
+        findsNothing("commented shutdown", rule, file, "# management.endpoint.shutdown.enabled=true");
+        same("checks shutdown in properties", true, rule.checks(file));
+        same("checks shutdown in profile properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("skips shutdown in yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("skips shutdown in other properties", false, rule.checks("src/main/resources/messages.properties"));
+        same("skips shutdown in test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
     private static void unlimitedUpload() {

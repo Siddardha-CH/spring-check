@@ -12,6 +12,7 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 - `enable-web-mvc`: `@EnableWebMvc`, which turns off the MVC settings of Spring Boot (#166 by @THEclaudi1).
 - `insecure-random`: `java.util.Random` used for a token, OTP or password (#113).
 - `tls-checks-off`: TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy` (#155).
+- `shutdown-endpoint`: the Actuator shutdown endpoint turned on in `application*.properties` (#101).
 
 ### Fixed
 

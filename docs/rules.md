@@ -1021,3 +1021,18 @@ String otp = String.valueOf(new Random().nextInt(999999));
 ```java
 String otp = String.valueOf(new SecureRandom().nextInt(999999));
 ```
+
+## shutdown-endpoint
+
+The Actuator shutdown endpoint stops the application. If it is turned on, anyone who can reach it can do that with one HTTP request.
+
+**Before**
+
+```properties
+management.endpoint.shutdown.enabled=true
+management.endpoint.shutdown.access=unrestricted
+```
+
+**After**
+
+Remove both settings. The shutdown endpoint is off by default.
