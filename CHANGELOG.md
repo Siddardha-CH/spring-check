@@ -10,6 +10,9 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 - `final-transactional`: `@Transactional` on a `final` method, which Spring ignores (#145 by @gautam-parmar-ai).
 - `readonly-write`: a method with `@Transactional(readOnly = true)` that seems to write (#151 by @Anas-Sd).
 - `enable-web-mvc`: `@EnableWebMvc`, which turns off the MVC settings of Spring Boot (#166 by @THEclaudi1).
+- `insecure-random`: `java.util.Random` used for a token, OTP or password (#113).
+- `tls-checks-off`: TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy` (#155).
+- `devtools-remote`: `spring.devtools.remote.secret` in `application.properties`, which turns on remote DevTools (#111 by @kekee0724).
 
 ### Fixed
 
