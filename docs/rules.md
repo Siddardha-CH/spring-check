@@ -133,6 +133,10 @@ public User create(@Valid @RequestBody CreateUserRequest request) {
 
 Use a validation provider (for example, Spring Boot's validation starter) and define constraints on the request DTO.
 
+The rule skips request body types that do not require
+cascading bean validation: `String`, `byte[]`, `JsonNode`,
+`ObjectNode`, and types starting with `Map`.
+
 ## request-mapping-any-method
 
 A method-level mapping without an HTTP method restriction can route unexpected request methods to the same handler.
@@ -156,6 +160,35 @@ public List<User> users() {
 ```
 
 Choose the method matching the operation, or give `@RequestMapping` an explicit `method` value. A class-level path prefix does not by itself need a method restriction.
+
+## enable-web-mvc
+
+In a Spring Boot MVC application, `@EnableWebMvc` takes full control of MVC
+configuration instead of keeping Boot's MVC auto-configuration. To retain
+Boot defaults while customizing MVC, use `WebMvcConfigurer` without the annotation.
+
+These examples assume the Spring MVC and `@Configuration` imports.
+
+**Before**
+
+```java
+@Configuration
+@EnableWebMvc
+public class WebConfig implements WebMvcConfigurer {
+}
+```
+
+**After**
+
+```java
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+}
+```
+
+Keep any existing `WebMvcConfigurer` overrides and remove the unused
+`EnableWebMvc` import. If full manual MVC configuration is intentional,
+use the documented ignore mechanism.
 
 ## system-out
 
@@ -241,6 +274,24 @@ server.error.include-stacktrace=never
 
 Keep detailed diagnostics in restricted server logs rather than public error responses.
 
+## error-message
+
+Including exception messages in Spring Boot's default HTTP error responses may expose internal details. Keep those details out of client-facing responses and use restricted server logs for diagnostics.
+
+**Before**
+
+```properties
+server.error.include-message=always
+```
+
+**After**
+
+```properties
+server.error.include-message=never
+```
+
+The rule checks this Spring Boot 3.x property in `application*.properties` files outside test sources. Spring Boot 4 uses `spring.web.error.include-message`, which this rule does not currently check. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
+
 ## print-stack-trace
 
 Printing an exception directly to standard error bypasses normal application logging, making failures harder to trace and filter.
@@ -302,7 +353,7 @@ Pass values as parameters (`?` or `:name`), and the driver keeps them apart from
 
 ## transactional-self-call
 
-Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts.
+Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts. A call from inside another `@Transactional` method is not reported, because it already runs in that method's transaction (a class-level `@Transactional` counts for public methods), unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`, which the caller's transaction cannot provide.
 
 **Before**
 
@@ -372,7 +423,6 @@ spring.h2.console.enabled=false
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
 
-
 ## open-cors
 
 `@CrossOrigin` with no origin, or with `*`, lets any website call the API from a visitor's browser. Name the origins you trust instead.
@@ -428,6 +478,26 @@ spring.jpa.open-in-view=false
 ```
 
 Fetch what the view needs in the service layer instead of letting the view trigger lazy queries. This rule checks `.properties`, `.yml` and `.yaml` settings files.
+
+## unlimited-upload
+
+Removing multipart size limits can increase memory and disk pressure. Choose finite limits for each uploaded file and for the whole multipart request.
+
+**Before**
+
+```properties
+spring.servlet.multipart.max-file-size=-1
+spring.servlet.multipart.max-request-size=-1
+```
+
+**After**
+
+```properties
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=12MB
+```
+
+These are example limits; choose values appropriate for your workload, including other files and multipart overhead in the request limit. The rule checks the two literal `-1` settings in `application*.properties`, `application*.yml` and `application*.yaml` files outside test sources, including the nested `spring.servlet.multipart` YAML form and the one-line YAML form.
 
 ## database-without-ssl
 
@@ -550,3 +620,387 @@ http.csrf(AbstractHttpConfigurer::disable);
 ```java
 http.csrf(Customizer.withDefaults());
 ```
+
+## optional-field
+
+`Optional` is made to be returned from a method. As a field it is not
+`Serializable` and adds an extra object. As a parameter it forces every caller
+to wrap the value.
+
+**Before**
+
+```java
+private Optional<String> nickname;
+
+public void update(Optional<String> nickname) { ... }
+```
+
+**After**
+
+```java
+private String nickname;
+
+public Optional<String> getNickname() { return Optional.ofNullable(nickname); }
+public void update(String nickname) { ... }
+```
+
+Use a plain nullable field and an overloaded method. An `Optional` return type
+and an `Optional` local variable are not reported.
+
+## final-transactional
+
+Spring's transaction proxy (CGLIB) cannot override a `final` method, so `@Transactional` on it is ignored and the method runs without a transaction.
+
+**Before**
+
+```java
+@Transactional
+public final void transfer(Account from, Account to) { ... }
+```
+
+**After**
+
+```java
+@Transactional
+public void transfer(Account from, Account to) { ... }
+```
+
+## secret-in-log
+
+A password, secret or token passed to a log call ends up in log files, which more people can read than the code. Leave the value out.
+
+Names that only identify or count a secret are not reported: a name ending in `Id`, `Ids`, `Name`, `Type`, `Count` or `Counter`, or a variable followed by `.getName()` or `.getId()`. A line that also logs the value, such as `token.getValue()`, is still reported.
+
+**Before**
+
+```java
+log.info("Access token: {}", request.getAccessToken());
+```
+
+**After**
+
+```java
+log.info("Access token received for client {}", clientId);
+```
+
+## readonly-write
+
+A read-only transaction may prevent Hibernate from flushing
+changes to the database.
+
+**Before**
+
+```java
+@Transactional(readOnly = true)
+public void saveOrder(Order order) {
+    repository.save(order);
+}
+```
+
+**After**
+
+```java
+@Transactional
+public void saveOrder(Order order) {
+    repository.save(order);
+}
+```
+
+This rule detects methods whose names start with `save`, `update`,
+`delete`, `create`, `insert` or `remove` when annotated with
+`@Transactional(readOnly = true)`.
+
+The rule checks method names, not the actual database operations
+inside the method.
+
+## catch-throwable
+
+Catching `Throwable` also catches serious JVM errors such as
+`OutOfMemoryError` and `StackOverflowError`. Catch the specific exception
+you expect and can handle instead.
+
+**Before**
+
+```java
+int parseCount(String value) {
+    try {
+        return Integer.parseInt(value);
+    } catch (Throwable e) {
+        throw new IllegalArgumentException("Invalid count", e);
+    }
+}
+```
+
+**After**
+
+```java
+int parseCount(String value) {
+    try {
+        return Integer.parseInt(value);
+    } catch (NumberFormatException e) {
+        throw new IllegalArgumentException("Invalid count", e);
+    }
+}
+```
+
+## eager-collection
+
+Explicitly fetching a collection eagerly loads it whenever the entity is
+loaded, even when the caller does not need it. Prefer lazy collections
+and fetch them explicitly for the use cases that need them.
+
+These examples assume Jakarta Persistence and `java.util.List` /
+`java.util.ArrayList` imports, plus an existing `OrderLine` entity.
+
+**Before**
+
+```java
+@OneToMany(fetch = FetchType.EAGER)
+private List<OrderLine> lines = new ArrayList<>();
+```
+
+**After**
+
+```java
+@OneToMany(fetch = FetchType.LAZY)
+private List<OrderLine> lines = new ArrayList<>();
+```
+
+For a use case that needs the lines, fetch them deliberately with a fetch
+join or entity graph within the appropriate transaction.
+
+## data-on-entity
+
+Lombok's `@Data` generates `equals`, `hashCode` and `toString` from
+entity fields; including associations can load lazy collections or recurse
+through bidirectional relationships. Use the narrower `@Getter` and
+`@Setter` annotations instead.
+
+These examples assume Jakarta Persistence, Lombok and the same
+collection imports, plus an existing `OrderLine` entity.
+
+**Before**
+
+```java
+@Entity
+@Data
+public class CustomerOrder {
+    @Id
+    private Long id;
+    @OneToMany
+    private List<OrderLine> lines = new ArrayList<>();
+}
+```
+
+**After**
+
+```java
+@Entity
+@Getter
+@Setter
+public class CustomerOrder {
+    @Id
+    private Long id;
+    @OneToMany
+    private List<OrderLine> lines = new ArrayList<>();
+}
+```
+
+Choose any custom equality or string representation deliberately for the
+entity's identity and lifecycle; avoid traversing lazy associations.
+
+## debug-logging
+
+Setting the root logger to `DEBUG` or `TRACE` increases logging verbosity
+for packages that inherit it, potentially exposing request contents or tokens.
+Use `INFO` as the root level and enable more detail only for the package you
+are debugging.
+
+**Before**
+
+```properties
+logging.level.root=DEBUG
+```
+
+**After**
+
+```properties
+logging.level.root=INFO
+```
+
+This rule checks root logging in `application*.properties` and
+`bootstrap*.properties` files, not package-specific log levels or YAML.
+
+## show-sql
+
+`spring.jpa.show-sql=true` prints SQL statements to the console, adding
+noise to application logs. Keep it disabled outside debugging.
+
+**Before**
+
+```properties
+spring.jpa.show-sql=true
+```
+
+**After**
+
+```properties
+spring.jpa.show-sql=false
+```
+
+The rule checks both `.properties` and `.yml` or `.yaml` settings, including
+profile-specific application files.
+
+## static-date-format
+
+`SimpleDateFormat` is not thread-safe. A static one is shared by every request, which can produce wrong dates under load.
+
+**Before**
+
+```java
+private static final SimpleDateFormat FORMAT = new SimpleDateFormat("yyyy-MM-dd");
+```
+
+**After**
+
+```java
+private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+```
+
+`DateTimeFormatter` is immutable and thread-safe. Format `java.time` types such as `LocalDate` with it.
+
+## static-value
+
+Spring does not inject `@Value` into a static field, so it stays `null`, `0` or `false`.
+
+**Before**
+
+```java
+@Value("${app.name}")
+private static String appName;
+```
+
+**After**
+
+```java
+private final String appName;
+
+AppInfo(@Value("${app.name}") String appName) {
+    this.appName = appName;
+}
+```
+
+Use a non-static field in a Spring bean, set through its constructor.
+
+## autowired-static
+
+Spring does not inject `@Autowired` into a static field, so the field stays `null`.
+
+**Before**
+
+```java
+@Autowired
+private static UserRepository repository;
+```
+
+**After**
+
+```java
+private final UserRepository repository;
+
+UserService(UserRepository repository) {
+    this.repository = repository;
+}
+```
+
+Remove `static` and pass the dependency to the constructor. Static methods that used the field need to become instance methods.
+
+## thread-sleep
+
+`Thread.sleep` blocks the current thread, so it cannot do other work while it waits. Under load, blocked threads can slow down the whole application.
+
+**Before**
+
+```java
+public void pollStatus() throws InterruptedException {
+    while (true) {
+        statusService.check();
+        Thread.sleep(5000);
+    }
+}
+```
+
+**After**
+
+```java
+@Scheduled(fixedDelay = 5000)
+public void pollStatus() {
+    statusService.check();
+}
+```
+
+Put the method in a Spring bean and enable scheduling with `@EnableScheduling`.
+
+## object-mapper-in-method
+
+Creating an `ObjectMapper` on every call wastes work and ignores the settings of the one Spring Boot configures.
+
+**Before**
+
+```java
+public String toJson(User user) throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    return mapper.writeValueAsString(user);
+}
+```
+
+**After**
+
+```java
+private final ObjectMapper mapper;
+
+UserExporter(ObjectMapper mapper) {
+    this.mapper = mapper;
+}
+
+public String toJson(User user) throws Exception {
+    return mapper.writeValueAsString(user);
+}
+```
+
+## system-exit
+
+`System.exit` stops the whole JVM, so one failed operation takes down the application for everyone.
+
+**Before**
+
+```java
+if (config == null) {
+    System.exit(1);
+}
+```
+
+**After**
+
+```java
+if (config == null) {
+    throw new IllegalStateException("Configuration is missing");
+}
+```
+
+Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
+
+## tls-checks-off
+
+Some code turns off TLS certificate checks to get past an error with a self-signed certificate. After that, anyone on the network can pretend to be the other server.
+
+**Before**
+
+```java
+SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);
+builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+```
+
+**After**
+
+Trust the real certificate instead: add the server's certificate (or its CA) to the trust store, and keep the default hostname verifier.

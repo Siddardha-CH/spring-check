@@ -4,6 +4,23 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ## [Unreleased]
 
+### Added
+
+- `optional-field`: `Optional` used as a field or a method parameter (#144 by @rajumuke-dev).
+- `final-transactional`: `@Transactional` on a `final` method, which Spring ignores (#145 by @gautam-parmar-ai).
+- `readonly-write`: a method with `@Transactional(readOnly = true)` that seems to write (#151 by @Anas-Sd).
+- `enable-web-mvc`: `@EnableWebMvc`, which turns off the MVC settings of Spring Boot (#166 by @THEclaudi1).
+- `tls-checks-off`: TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy` (#155).
+
+### Fixed
+
+- `secret-in-log` no longer reports names, ids, types and counts of a secret, such as `secretId`, `accessTokenCookie.getName()` or `totalTokenCounter`. A line that also logs the value is still reported.
+- The SARIF output test no longer uses a filename with a double quote on Windows, where such a path cannot be constructed, so the test suite runs there.
+- `transactional-self-call` no longer reports a call made from inside another `@Transactional` method, where it already runs in that transaction, unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`.
+- `missing-valid` no longer reports `String`, `byte[]`, `JsonNode`, `ObjectNode` and `Map` bodies, where `@Valid` has nothing to check (#148 by @iambalmukund).
+
+## [0.4.1] - 2026-12-27
+
 ### Fixed
 
 - A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
@@ -85,7 +102,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 First release, with the `hardcoded-secret`, `field-injection`, `private-transactional`, `system-out` and `empty-catch` rules, and a GitHub Action.
 
-[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.1.0...v0.2.0

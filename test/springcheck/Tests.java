@@ -20,6 +20,7 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        finalTransactional();
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
@@ -54,6 +55,7 @@ public class Tests {
         openCors();
         objectMapperInMethod();
         openInView();
+        circularReferences();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -64,6 +66,7 @@ public class Tests {
         systemExit();
         privateCacheable();
         weakHash();
+        tlsChecksOff();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -73,6 +76,9 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        optionalField();
+        readOnlyWrite();
+        enableWebMvc();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -168,6 +174,18 @@ public class Tests {
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
     }
 
+    private static void finalTransactional() {
+        Rule rule = new FinalTransactionalRule();
+        String file = "src/main/java/AccountService.java";
+        finds("final method on next line", rule, file, "@Transactional\npublic final void transfer(Account from, Account to) {", 1);
+        finds("final method on same line", rule, file, "@Transactional public final void transfer(Account from, Account to) {", 1);
+        finds("final method with options", rule, file, "@Transactional(readOnly = true)\nprotected final List<String> findAll() {", 1);
+        findsNothing("method that is not final", rule, file, "@Transactional\npublic void transfer(Account from, Account to) {");
+        findsNothing("final method without annotation", rule, file, "public final void helper() {");
+        findsNothing("final parameter", rule, file, "@Transactional\npublic void save(final Account account) {");
+        findsNothing("private final method", rule, file, "@Transactional\nprivate final void save() {");
+    }
+
     private static void privateAsync() {
         Rule rule = new PrivateAsyncRule();
         String file = "src/main/java/EmailService.java";
@@ -190,6 +208,18 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        // Request body types that don't need cascading validation
+        finds("DTO without valid", rule, file, "public User create(@RequestBody UserRequest request) {", 1);
+        findsNothing("String request body", rule, file, "public String exchange(@RequestBody String query) {");
+        findsNothing("byte array request body", rule, file, "public void upload(@RequestBody byte[] data) {");
+        findsNothing("JsonNode request body", rule, file, "public void patch(@RequestBody JsonNode patch) {");
+        findsNothing("ObjectNode request body", rule, file, "public void patch(@RequestBody ObjectNode patch) {");
+        findsNothing("Map request body", rule, file, "public void raw(@RequestBody Map<String, Object> body) {");
+        // Annotation between @RequestBody and parameter type
+        findsNothing("String request body with NotNull", rule, file, "public String exchange(@RequestBody @NotNull String query) {");
+        findsNothing("fully qualified String request body", rule, file, "public String exchange(@RequestBody java.lang.String query) {");
+        findsNothing("fully qualified JsonNode request body", rule, file, "public void patch(@RequestBody com.fasterxml.jackson.databind.JsonNode patch) {");
+        findsNothing("fully qualified Map request body", rule, file, "public void raw(@RequestBody java.util.Map<String, Object> body) {");
     }
 
     private static void requestMappingAnyMethod() {
@@ -318,8 +348,18 @@ public class Tests {
         finds("call with arguments on the next line", rule, file, "public void run(Row row) {\n    saveOne(\n        row);\n}\n" + saveOne, 2);
         finds("this on one line, name on the next", rule, file, "public void run(Row row) {\n    this\n        .saveOne(row);\n}\n" + saveOne, 3);
         finds("this. then the name on the next line", rule, file, "public void run(Row row) {\n    this.\n        saveOne(row);\n}\n" + saveOne, 3);
-        finds("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne, 3);
-        finds("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}", 3);
+        // Inside another @Transactional method the call already runs in that transaction.
+        findsNothing("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne);
+        findsNothing("call in a lambda inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    rows.forEach(row -> saveOne(row));\n}\n" + saveOne);
+        findsNothing("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}");
+        // Propagation the caller's transaction cannot provide is still reported.
+        finds("REQUIRES_NEW inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NESTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NESTED)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NOT_SUPPORTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NOT_SUPPORTED)\npublic void saveOne(Row row) {\n}", 3);
+        findsNothing("REQUIRED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRED)\npublic void saveOne(Row row) {\n}");
+        finds("call after the @Transactional method ends", rule, file, "@Transactional\npublic void importAll(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}\n" + saveOne, 5);
+        findsNothing("class-level @Transactional covers a public caller", rule, file, "@Transactional\npublic class OrderService {\n    public void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}");
+        finds("class-level @Transactional does not cover a private caller", rule, file, "@Transactional\npublic class OrderService {\n    private void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}", 4);
         finds("call after a char literal with a quote", rule, file, "public void run(Row row) {\n    char q = '\"';\n    saveOne(row);\n}\n" + saveOne, 3);
         same("two calls", List.of(2, 4), linesFound(rule, file, "public void run(Row row) {\n    saveOne(row);\n    other();\n    saveOne(row);\n}\n" + saveOne));
 
@@ -429,6 +469,47 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void enableWebMvc() {
+        Rule rule = new EnableWebMvcRule();
+        String file = "src/main/java/WebConfig.java";
+        finds("MVC annotation", rule, file,
+                "@Configuration\n@EnableWebMvc\npublic class WebConfig implements WebMvcConfigurer {}", 2);
+        finds("MVC annotation beside another annotation", rule, file,
+                "@Configuration @EnableWebMvc public class WebConfig {}", 1);
+        finds("MVC annotation with parentheses", rule, file, "@EnableWebMvc()", 1);
+        finds("MVC annotation after character literal", rule, file,
+                "@Example('\"') @EnableWebMvc", 1);
+        finds("qualified MVC annotation", rule, file,
+                "@org.springframework.web.servlet.config.annotation.EnableWebMvc", 1);
+        finds("MVC annotation after comment", rule, file,
+                "/* comment\nplain prose\n*/ @EnableWebMvc", 3);
+        finds("MVC annotation after literal", rule, file,
+                "@Example(\"// /*\") @EnableWebMvc", 1);
+        findsNothing("MVC import only", rule, file,
+                "import org.springframework.web.servlet.config.annotation.EnableWebMvc;");
+        findsNothing("MVC configurer only", rule, file,
+                "@Configuration\npublic class WebConfig implements WebMvcConfigurer {}");
+        findsNothing("MVC comment after code", rule, file, "@Configuration // @EnableWebMvc");
+        findsNothing("MVC line comment", rule, file, "// @EnableWebMvc");
+        findsNothing("MVC block comment", rule, file, "/*\n@EnableWebMvc\n*/");
+        findsNothing("MVC inline comment", rule, file, "/* @EnableWebMvc */ @Configuration");
+        findsNothing("MVC string literal", rule, file, "String example = \"@EnableWebMvc\";");
+        findsNothing("MVC escaped quote", rule, file, "String example = \"\\\"@EnableWebMvc\\\"\";");
+        findsNothing("MVC text block", rule, file, "String example = \"\"\"\n@EnableWebMvc\n\"\"\";");
+        finds("MVC after text block", rule, file,
+                "@Example(\"\"\"\n@EnableWebMvc\n\"\"\") @EnableWebMvc", 3);
+        findsNothing("MVC text block escaped delimiter", rule, file,
+                "String example = \"\"\"\n\\\"\"\"\n@EnableWebMvc\n\"\"\";");
+        findsNothing("MVC similar annotation", rule, file, "@EnableWebMvcTest @EnableWebMvc$Other @my.EnableWebMvc");
+        same("MVC checks Java", true, rule.checks(file));
+        same("MVC skips test Java", false, rule.checks("src/test/java/WebConfig.java"));
+        same("MVC skips non-Java", false, rule.checks("src/main/resources/example.txt"));
+        Problem problem = rule.run(file, List.of("@EnableWebMvc")).get(0);
+        same("MVC rule name", "enable-web-mvc", problem.rule());
+        same("MVC diagnostic recommends keeping configurer", true,
+                problem.message().contains("Remove the annotation and keep WebMvcConfigurer"));
     }
 
     private static void systemExit() {
@@ -776,9 +857,16 @@ public class Tests {
         same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
         same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
         same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
-        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
-        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        // A double quote cannot be part of a Windows filename, so Path.of rejects it there
+        // before the encoding can run. Spaces, #, % and non-ASCII exercise the encoding on
+        // every platform; the quote case only runs where the filesystem allows it.
+        String encoded = SarifOutput.uri("my dir/a #b % \u00e9.java", base);
+        same("spaces, # % and non-ASCII are percent-encoded", "my%20dir/a%20%23b%20%25%20%C3%A9.java", encoded);
         same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            same("quotes are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java",
+                    SarifOutput.uri("my dir/a \"b\" \u00e9.java", base));
+        }
         same("path outside the folder keeps ..", "../other/A.java",
                 SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
     }
@@ -845,7 +933,7 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.4.0\nspring-check 0.4.0\nspring-check 0.4.0\n",
+                "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
                 captured.toString().replace("\r\n", "\n"));
     }
 
@@ -983,6 +1071,58 @@ public class Tests {
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
+    private static void circularReferences() {
+        Rule rule = new CircularReferencesRule();
+        String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application-prod.yaml";
+        String key = "spring.main.allow-circular-references";
+        finds("circular references enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("circular property with spaces", rule, file, key + " = TRUE ", 1);
+        finds("circular property with colon", rule, file, key + ":true", 1);
+        finds("circular property with whitespace delimiter", rule, file, key + " true", 1);
+        findsNothing("circular property false", rule, file, key + "=false");
+        findsNothing("circular property comment", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("circular property prefix", rule, file, "other." + key + "=true");
+        findsNothing("circular property suffix", rule, file, key + "-extra=true");
+        findsNothing("circular property value text", rule, file, key + "=true # not a properties comment");
+        findsNothing("circular property continuation", rule, file, "note=example\\\n" + key + "=true");
+        finds("circular property after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("circular property after comment", rule, file, "# comment\\\n" + key + "=true", 2);
+        finds("circular nested yaml", rule, yaml, "spring:\n  main:\n    allow-circular-references: true", 3);
+        finds("circular nested yaml comments and spaces", rule, yaml,
+                "spring : # settings\n  # comment\n  main :\n\n    allow-circular-references :  \"TRUE\" # migration", 5);
+        finds("circular dotted yaml", rule, yaml, key + ": true", 1);
+        finds("circular partly dotted yaml", rule, yaml, "spring.main:\n  allow-circular-references: 'true'", 2);
+        finds("circular dotted child yaml", rule, yaml, "spring:\n  main.allow-circular-references: true", 2);
+        finds("circular yaml after unrelated sibling", rule, yaml,
+                "spring:\n  other:\n    allow-circular-references: true\n  main:\n    allow-circular-references: true", 5);
+        findsNothing("circular yaml false", rule, yaml, "spring:\n  main:\n    allow-circular-references: false");
+        findsNothing("circular yaml value comment", rule, yaml, key + ": # true");
+        findsNothing("circular yaml glued comment", rule, yaml, key + ": true#text");
+        findsNothing("circular yaml comment", rule, yaml, "# " + key + ": true");
+        findsNothing("circular yaml nested comment", rule, yaml, "spring:\n  main:\n    # allow-circular-references: true");
+        findsNothing("circular yaml unrelated parent", rule, yaml, "other:\n  main:\n    allow-circular-references: true");
+        findsNothing("circular dotted key under unrelated parent", rule, yaml, "other:\n  " + key + ": true");
+        findsNothing("circular yaml root leaf", rule, yaml, "allow-circular-references: true");
+        findsNothing("circular yaml dedented parent", rule, yaml, "spring:\n  main:\n  allow-circular-references: true");
+        findsNothing("circular yaml no key across documents", rule, yaml,
+                "spring:\n  main:\n--- # next document\nallow-circular-references: true");
+        same("circular references in separate documents", List.of(1, 5), linesFound(rule, yaml,
+                key + ": true\n---\nspring:\n  main:\n    allow-circular-references: true"));
+        findsNothing("circular yaml literal block", rule, yaml, "description: |\n  " + key + ": true");
+        findsNothing("circular yaml folded scalar", rule, yaml, "spring:\n  main: >\n    allow-circular-references: true");
+        findsNothing("circular yaml unsupported sequence", rule, yaml, "examples:\n  - spring:\n      main:\n        allow-circular-references: true");
+        findsNothing("circular yaml quoted unrelated key", rule, yaml, "\"example\":\n  " + key + ": true");
+        finds("circular yaml after scalar block", rule, yaml, "description: |\n  " + key + ": true\n" + key + ": true", 3);
+        same("circular checks properties", true, rule.checks(file));
+        same("circular checks yaml profile", true, rule.checks(yaml));
+        same("circular checks bootstrap yml", true, rule.checks("config/bootstrap-dev.yml"));
+        same("circular skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("circular skips test yaml", false, rule.checks("src/test/resources/application.yaml"));
+        same("circular skips unrelated yaml", false, rule.checks("config/other.yaml"));
+        same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
+    }
+
     private static void healthDetails() {
         Rule rule = new HealthDetailsRule();
         String file = "src/main/resources/application.properties";
@@ -1022,13 +1162,30 @@ public class Tests {
     private static void unlimitedUpload() {
         Rule rule = new UnlimitedUploadRule();
         String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
         finds("unlimited file size", rule, file, "spring.servlet.multipart.max-file-size=-1", 1);
         finds("unlimited request size with spaces", rule, file, "spring.servlet.multipart.max-request-size = -1", 1);
         findsNothing("file size limit", rule, file, "spring.servlet.multipart.max-file-size=10MB");
         findsNothing("request size limit", rule, file, "spring.servlet.multipart.max-request-size=20MB");
         findsNothing("commented unlimited", rule, file, "# spring.servlet.multipart.max-file-size=-1");
+        finds("nested unlimited file size in yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: -1", 4);
+        finds("nested unlimited request size in quoted yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-request-size: \"-1\" # todo", 4);
+        finds("short form in yaml", rule, "src/main/resources/application-prod.yaml",
+                "spring.servlet.multipart.max-file-size: -1", 1);
+        findsNothing("finite nested yaml file size", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB");
+        findsNothing("unrelated nested max-file-size", rule, yaml,
+                "storage:\n  max-file-size: -1");
+        findsNothing("shallower storage key after multipart", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB\nstorage:\n  max-file-size: -1");
+        findsNothing("commented yaml unlimited", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n#     max-file-size: -1");
         same("checks properties", true, rule.checks(file));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips test yaml", false, rule.checks("src/test/resources/application.yml"));
     }
 
     private static void eagerCollection() {
@@ -1246,6 +1403,29 @@ public class Tests {
         same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
     }
 
+    private static void tlsChecksOff() {
+        Rule rule = new TlsChecksOffRule();
+        String file = "src/main/java/HttpClientConfig.java";
+        finds("insecure trust manager", rule, file,
+                "SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);", 1);
+        finds("noop hostname verifier", rule, file,
+                "builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);", 1);
+        finds("trust all strategy", rule, file,
+                "builder.loadTrustMaterial(null, TrustAllStrategy.INSTANCE);", 1);
+        finds("fully qualified", rule, file,
+                "var verifier = org.apache.hc.client5.http.ssl.NoopHostnameVerifier.INSTANCE;", 1);
+        findsNothing("import line", rule, file,
+                "import io.netty.handler.ssl.util.InsecureTrustManagerFactory;");
+        findsNothing("line comment", rule, file,
+                "// trustManager(InsecureTrustManagerFactory.INSTANCE) for local testing");
+        findsNothing("block comment", rule, file,
+                "/* NoopHostnameVerifier.INSTANCE */");
+        findsNothing("string literal", rule, file,
+                "String note = \"TrustAllStrategy.INSTANCE\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
+    }
+
     private static void errorMessage() {
         Rule rule = new ErrorMessageRule();
         String file = "src/main/resources/application.properties";
@@ -1350,6 +1530,14 @@ public class Tests {
         finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
         finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
         findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
+        findsNothing("secret id", rule, file, "log.trace(\"Executing deleteSecret [{}]\", secretId);");
+        findsNothing("name of a token cookie", rule, file,
+                "log.debug(\"created cookie '{}'\", accessTokenCookie.getName());");
+        findsNothing("token counter", rule, file,
+                "log.info(\"Total tokens spent: {}\", totalTokenCounter.get());");
+        finds("plain token", rule, file, "log.info(\"token {}\", token);", 1);
+        finds("token getter", rule, file, "log.info(\"Access token: {}\", request.getAccessToken());", 1);
+        finds("name and value", rule, file, "log.debug(\"{}={}\", token.getName(), token.getValue());", 1);
         findsNothing("word only in the message", rule, file,
                 "log.warn(\"Password reset requested for {}\", user);");
         findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");
@@ -1371,4 +1559,74 @@ public class Tests {
         same("checks main java files", true, rule.checks(file));
     }
 
+    private static void readOnlyWrite() {
+    Rule rule = new ReadOnlyWriteRule();
+    String file = "src/main/java/OrderService.java";
+
+    finds("read-only save", rule, file,
+            "@Transactional(readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("read-only update", rule, file,
+            "@Transactional(readOnly = true)\npublic void updateOrder() {}", 1);
+
+    finds("read-only delete", rule, file,
+            "@Transactional(readOnly = true)\npublic void deleteOrder() {}", 1);
+
+    finds("read-only create", rule, file,
+            "@Transactional(readOnly = true)\npublic void createOrder() {}", 1);
+
+    finds("read-only insert", rule, file,
+            "@Transactional(readOnly = true)\npublic void insertOrder() {}", 1);
+
+    finds("read-only remove", rule, file,
+            "@Transactional(readOnly = true)\npublic void removeOrder() {}", 1);
+
+    finds("same line annotation", rule, file,
+            "@Transactional(readOnly=true) public void saveOrder() {}", 1);
+
+    finds("additional annotation arguments", rule, file,
+            "@Transactional(timeout = 10, readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("additional annotation", rule, file,
+            "@Transactional(readOnly = true)\n@Override\npublic void saveOrder() {}", 1);
+
+    findsNothing("read-only find", rule, file,
+            "@Transactional(readOnly = true)\npublic Order findOrder() {}");
+
+    findsNothing("normal transaction", rule, file,
+            "@Transactional\npublic void saveOrder() {}");
+
+    findsNothing("read-only false", rule, file,
+            "@Transactional(readOnly = false)\npublic void saveOrder() {}");
+
+    findsNothing("without annotation", rule, file,
+            "public void saveOrder() {}");
+
+    findsNothing("write word not at beginning", rule, file,
+            "@Transactional(readOnly = true)\npublic void findAndSave() {}");
+
+    findsNothing("commented annotation", rule, file,
+            "// @Transactional(readOnly = true)\npublic void saveOrder() {}");
+}
+
+    private static void optionalField() {
+        Rule rule = new OptionalFieldRule();
+        String file = "src/main/java/User.java";
+        finds("optional field", rule, file, "private Optional<String> nickname;", 1);
+        finds("optional field with value", rule, file,
+                "private static final Optional<String> EMPTY = Optional.empty();", 1);
+        finds("optional parameter", rule, file,
+                "public void update(Optional<String> nickname) { }", 1);
+        finds("parameter among others", rule, file,
+                "void update(long id, Optional<Map<String, Integer>> tags, int n) { }", 1);
+        finds("parameter on its own line", rule, file, "void update(long id,\n        Optional<String> nickname,\n        int n) { }", 2);
+        findsNothing("optional return type", rule, file, "public Optional<User> findUser(long id) { return null; }");
+        findsNothing("plain field", rule, file, "private String nickname;");
+        findsNothing("local variable", rule, file, "Optional<User> user = repository.find(id);");
+        findsNothing("final local variable", rule, file, "final Optional<User> user = repository.find(id);");
+        findsNothing("private optional return type", rule, file, "private Optional<User> find(long id) { return null; }");
+        findsNothing("comment", rule, file, "// private Optional<String> nickname;");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
 }
