@@ -273,6 +273,7 @@ server.error.include-stacktrace=never
 ```
 
 Keep detailed diagnostics in restricted server logs rather than public error responses.
+Spring Boot 4 renamed this property to `spring.web.error.include-stacktrace`. The rule checks both names.
 
 ## error-message
 
@@ -290,7 +291,7 @@ server.error.include-message=always
 server.error.include-message=never
 ```
 
-The rule checks this Spring Boot 3.x property in `application*.properties` files outside test sources. Spring Boot 4 uses `spring.web.error.include-message`, which this rule does not currently check. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
+Spring Boot 4 renamed this property to `spring.web.error.include-message`. The rule checks both names in `application*` and `bootstrap*` files, in `.properties` and YAML format, outside test sources. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
 
 ## print-stack-trace
 
@@ -989,3 +990,52 @@ if (config == null) {
 ```
 
 Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
+
+## tls-checks-off
+
+Some code turns off TLS certificate checks to get past an error with a self-signed certificate. After that, anyone on the network can pretend to be the other server.
+
+**Before**
+
+```java
+SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);
+builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+```
+
+**After**
+
+Trust the real certificate instead: add the server's certificate (or its CA) to the trust store, and keep the default hostname verifier.
+
+## insecure-random
+
+`java.util.Random` is predictable, so a token, OTP or password made with it can be guessed. `java.security.SecureRandom` should be used instead.
+
+**Before**
+
+```java
+String otp = String.valueOf(new Random().nextInt(999999));
+```
+
+**After**
+
+```java
+String otp = String.valueOf(new SecureRandom().nextInt(999999));
+```
+
+## security-debug
+
+`@EnableWebSecurity(debug = true)` logs every request with its headers and session details. It is meant for local debugging and leaks sensitive data if it reaches production.
+
+**Before**
+
+```java
+@EnableWebSecurity(debug = true)
+```
+
+**After**
+
+```java
+@EnableWebSecurity
+```
+
+Remove `debug = true` outside local debugging.
