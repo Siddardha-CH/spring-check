@@ -53,12 +53,16 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
+| `profile-in-profile-file` | `spring.profiles.active` in a profile-specific configuration file, which prevents Spring Boot from starting |
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
 | [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 | [`csrf-disabled`](docs/rules.md#csrf-disabled) | CSRF protection turned off with `csrf().disable()`, so another site can make a logged-in user's browser send requests |
 | [`optional-field`](docs/rules.md#optional-field) | `Optional` used as a field or a method parameter, where it is not `Serializable` and forces callers to wrap values |
 | [`final-transactional`](docs/rules.md#final-transactional) | `@Transactional` on a `final` method, which Spring ignores |
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
+| [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
+| `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
+| [`cached-thread-pool`](docs/rules.md#cached-thread-pool) | `Executors.newCachedThreadPool()`, which creates threads without an upper limit |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
@@ -117,6 +121,25 @@ Example output:
 ```
 src/main/resources/application.properties:6 [hardcoded-secret] spring.datasource.password has its value in the file. Read it from an environment variable, like ${MY_SECRET}.
 1 problem(s) found
+```
+
+### Check only changed files
+
+```bash
+java -cp out springcheck.Main --changed-since origin/main ../my-project
+```
+
+The ref belongs to the project being checked. This checks whole files that differ from the ref, including staged and unstaged edits, plus untracked files that Git does not ignore. Deleted files are skipped. Use `HEAD` for local edits only. A missing Git executable, missing ref or folder outside a repository gives exit code 2.
+
+For pull requests, fetch the base branch and pass its ref to the Action. This input is available on `main` after v0.4.1.
+
+```yaml
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: Siddardha-CH/spring-check@main
+        with:
+          changed-since: origin/${{ github.base_ref }}
 ```
 
 To list all available rules in alphabetical order without scanning any files:

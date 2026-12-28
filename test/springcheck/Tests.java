@@ -27,7 +27,9 @@ public class Tests {
         systemOut();       
         databaseWithoutSsl();
         swaggerInProd();
+        profileInProfileFile();
         skipsBuildFolders();
+        changedSince();
         inlineIgnore();
         fileIgnore();
         projectConfig();
@@ -66,6 +68,8 @@ public class Tests {
         systemExit();
         privateCacheable();
         weakHash();
+        insecureRandom();
+        tlsChecksOff();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -78,6 +82,7 @@ public class Tests {
         optionalField();
         readOnlyWrite();
         enableWebMvc();
+        cachedThreadPool();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -112,6 +117,9 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test stacktrace settings", false, rule.checks("src/test/resources/application.yml"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-stacktrace=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-stacktrace=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-stacktrace: always", 1);
     }
 
     private static void plainTextPasswords() {
@@ -470,6 +478,18 @@ public class Tests {
         findsNothing("logger", rule, file, "log.info(\"saved\");");
     }
 
+    private static void cachedThreadPool() {
+        Rule rule = new CachedThreadPoolRule();
+        String file = "src/main/java/TaskConfig.java";
+        finds("cached pool", rule, file, "ExecutorService pool = Executors.newCachedThreadPool();", 1);
+        finds("cached pool with factory", rule, file, "return Executors.newCachedThreadPool(factory);", 1);
+        findsNothing("fixed pool", rule, file, "ExecutorService pool = Executors.newFixedThreadPool(10);");
+        findsNothing("comment", rule, file, "// Executors.newCachedThreadPool();");
+        findsNothing("text in a string", rule, file, "String a = \"Executors.newCachedThreadPool()\";");
+        same("skips test code", false, rule.checks("src/test/java/TaskConfigTest.java"));
+        same("checks main code", true, rule.checks(file));
+    }
+
     private static void enableWebMvc() {
         Rule rule = new EnableWebMvcRule();
         String file = "src/main/java/WebConfig.java";
@@ -599,6 +619,40 @@ public class Tests {
         same("skips default settings", false, rule.checks("src/main/resources/application.properties"));
         same("skips dev profile", false, rule.checks("src/main/resources/application-dev.properties"));
         same("checks prod profile", true, rule.checks(prod));
+    }
+
+    private static void profileInProfileFile() {
+        Rule rule = new ProfileInProfileFileRule();
+        String properties = "src/main/resources/application-prod.properties";
+        String yaml = "src/main/resources/application-staging-eu.yaml";
+
+        finds("active profile in properties", rule, properties, "spring.profiles.active=prod", 1);
+        finds("active profile with colon", rule, properties, "  spring.profiles.active : prod", 1);
+        finds("active profile with whitespace separator", rule, properties, "spring.profiles.active prod", 1);
+        findsNothing("commented property", rule, properties, "# spring.profiles.active=prod\n! spring.profiles.active=prod");
+        findsNothing("similar setting", rule, properties, "spring.profiles.active-extra=prod");
+        findsNothing("default properties can activate profiles", rule, "application.properties", "spring.profiles.active=prod");
+
+        finds("active profile in nested YAML", rule, yaml, "spring:\n  profiles:\n    active: prod", 3);
+        finds("active profile in dotted YAML", rule, yaml, "spring.profiles.active: prod", 1);
+        finds("active profile in mixed YAML", rule, yaml, "spring:\n  profiles.active: prod", 2);
+        finds("active profile in quoted YAML", rule, yaml, "'spring.profiles':\n  \"active\": prod", 2);
+        finds("active profile with YAML comment", rule, "application-dev.yml", "spring: # settings\n  profiles:\n    active: dev # comment", 3);
+        findsNothing("commented YAML", rule, yaml, "spring:\n  profiles:\n    # active: prod");
+        findsNothing("unrelated active key", rule, yaml, "service:\n  profiles:\n    active: prod");
+        findsNothing("YAML stack resets at sibling", rule, yaml, "spring:\n  profiles:\n    default: dev\nservice:\n  active: true");
+        findsNothing("YAML stack resets across documents", rule, yaml, "spring:\n  profiles:\n---\nactive: false");
+        findsNothing("YAML block scalar text", rule, yaml, "description: |\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("YAML document marker inside scalar", rule, yaml, "description: |\n  ---\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("default YAML can activate profiles", rule, "application.yml", "spring:\n  profiles:\n    active: prod");
+
+        same("checks profile properties", true, rule.checks(properties));
+        same("checks profile YAML", true, rule.checks(yaml));
+        same("checks short YAML extension", true, rule.checks("application-dev.yml"));
+        same("skips default properties", false, rule.checks("application.properties"));
+        same("skips default YAML", false, rule.checks("application.yaml"));
+        same("skips backup config", false, rule.checks("application-prod.properties.bak"));
+        same("skips unrelated config", false, rule.checks("service-prod.yml"));
     }
 
     private static void skipsBuildFolders() throws IOException {
@@ -879,26 +933,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, ".", null), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj", null), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, false, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -910,11 +964,11 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
-        same("version", new Main.Arguments("text", false, true, "."),
+        same("version", new Main.Arguments("text", false, true, ".", null),
                 Main.parse(new String[] {"--version"}));
-        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+        same("version after the folder", new Main.Arguments("text", false, true, "proj", null),
                 Main.parse(new String[] {"proj", "--version"}));
-        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+        same("version with other options", new Main.Arguments("json", true, true, "proj", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
     }
 
@@ -934,6 +988,30 @@ public class Tests {
         same("version prints one line and scans nothing, even with other arguments",
                 "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
                 captured.toString().replace("\r\n", "\n"));
+    }
+
+    private static void changedSince() throws IOException {
+        same("ref after folder", new Main.Arguments("json", false, false, "app", "origin/main"),
+                Main.parse(new String[] {"app", "--changed-since", "origin/main", "--format", "json"}));
+        same("missing ref", "--changed-since needs a Git ref.", usageError("--changed-since"));
+        same("option as ref", "--changed-since needs a Git ref.", usageError("--changed-since", "--output=x"));
+        same("repeated ref", "--changed-since is given more than once.",
+                usageError("--changed-since", "HEAD", "--changed-since", "HEAD"));
+
+        Path root = Files.createTempDirectory("changed-since");
+        try {
+            String code = "System.out.println(1);";
+            Path changed = Files.writeString(root.resolve("New File.java"), code);
+            Files.writeString(root.resolve("Old.java"), code);
+            Path build = Files.createDirectory(root.resolve("build"));
+            Path generated = Files.writeString(build.resolve("Generated.java"), code);
+            Set<Path> paths = Set.of(changed, generated, root.resolve("Deleted.java"));
+            same("only changed source files", Main.check(changed), Main.check(root, paths));
+            same("clean tree", List.of(), Main.check(root, Set.of()));
+            same("unchanged single file", List.of(), Main.check(changed, Set.of()));
+        } finally {
+            deleteTree(root);
+        }
     }
 
     private static String usageError(String... args) {
@@ -1402,6 +1480,52 @@ public class Tests {
         same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
     }
 
+    private static void insecureRandom() {
+        Rule rule = new InsecureRandomRule();
+        String file = "src/main/java/TokenService.java";
+        finds("otp from Random", rule, file,
+                "String otp = String.valueOf(new Random().nextInt(999999));", 1);
+        finds("token random field", rule, file,
+                "Random tokenRandom = new Random();", 1);
+        finds("password with seed", rule, file,
+                "String password = String.valueOf(new Random(seed).nextLong());", 1);
+        finds("secret uppercase", rule, file,
+                "var SECRET_RANDOM = new Random();", 1);
+        findsNothing("SecureRandom", rule, file,
+                "SecureRandom tokenRandom = new SecureRandom();");
+        findsNothing("dice roll", rule, file,
+                "int dice = new Random().nextInt(6);");
+        findsNothing("keyword in comment", rule, file,
+                "int dice = new Random().nextInt(6); // not a token");
+        findsNothing("keyword in string", rule, file,
+                "String label = \"token\"; int dice = new Random().nextInt(6);");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/TokenServiceTest.java"));
+    }
+
+    private static void tlsChecksOff() {
+        Rule rule = new TlsChecksOffRule();
+        String file = "src/main/java/HttpClientConfig.java";
+        finds("insecure trust manager", rule, file,
+                "SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);", 1);
+        finds("noop hostname verifier", rule, file,
+                "builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);", 1);
+        finds("trust all strategy", rule, file,
+                "builder.loadTrustMaterial(null, TrustAllStrategy.INSTANCE);", 1);
+        finds("fully qualified", rule, file,
+                "var verifier = org.apache.hc.client5.http.ssl.NoopHostnameVerifier.INSTANCE;", 1);
+        findsNothing("import line", rule, file,
+                "import io.netty.handler.ssl.util.InsecureTrustManagerFactory;");
+        findsNothing("line comment", rule, file,
+                "// trustManager(InsecureTrustManagerFactory.INSTANCE) for local testing");
+        findsNothing("block comment", rule, file,
+                "/* NoopHostnameVerifier.INSTANCE */");
+        findsNothing("string literal", rule, file,
+                "String note = \"TrustAllStrategy.INSTANCE\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
+    }
+
     private static void errorMessage() {
         Rule rule = new ErrorMessageRule();
         String file = "src/main/resources/application.properties";
@@ -1413,7 +1537,11 @@ public class Tests {
         findsNothing("commented out", rule, file, "# server.error.include-message=always");
         same("checks application.properties", true, rule.checks(file));
         same("checks application-prod.properties", true, rule.checks("src/main/resources/application-prod.properties"));
-        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yml"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-message=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-message=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-message: always", 1);
+        finds("nested yaml", rule, "application.yml", "spring:\n  web:\n    error:\n      include-message: always", 4);
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
