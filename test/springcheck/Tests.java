@@ -92,6 +92,7 @@ public class Tests {
         enableWebMvc();
         formatInLog();
         plainHttpUrl();
+        postConstructTransactional();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1985,6 +1986,59 @@ public class Tests {
         findsNothing("in a string", rule, file, "String s = \"new BCryptPasswordEncoder(4);\";");
         same("checks production java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void postConstructTransactional() {
+        Rule rule = new PostConstructTransactionalRule();
+        String file = "src/main/java/StartupLoader.java";
+        same("post-construct-transactional rule name", "post-construct-transactional", rule.name());
+        finds("PostConstruct then Transactional", rule, file,
+                "@PostConstruct\n@Transactional\npublic void loadDefaults() {", 2);
+        finds("Transactional then PostConstruct", rule, file,
+                "@Transactional\n@PostConstruct\npublic void loadDefaults() {", 1);
+        finds("other annotation between them", rule, file,
+                "@PostConstruct\n@SuppressWarnings(\"unused\")\n@Transactional(readOnly = true)\npublic void loadDefaults() {", 3);
+        finds("annotations on same line", rule, file,
+                "@PostConstruct @Transactional public void loadDefaults() {", 1);
+        finds("multiline Transactional options", rule, file,
+                "@Transactional(\n    readOnly = true\n)\n@PostConstruct\npublic void loadDefaults() {", 1);
+        finds("fully qualified annotations", rule, file,
+                "@jakarta.annotation.PostConstruct\n@org.springframework.transaction.annotation.Transactional\npublic void loadDefaults() {", 2);
+        finds("comment between annotations", rule, file,
+                "@PostConstruct\n// run inside a transaction\n@Transactional\npublic void loadDefaults() {", 3);
+        findsNothing("PostConstruct only", rule, file,
+                "@PostConstruct\npublic void loadDefaults() {");
+        findsNothing("Transactional only", rule, file,
+                "@Transactional\npublic void save() {");
+        findsNothing("EventListener with Transactional", rule, file,
+                "@EventListener(ApplicationReadyEvent.class)\n@Transactional\npublic void loadDefaults() {");
+        findsNothing("separate methods", rule, file,
+                "@PostConstruct\npublic void loadDefaults() {\n}\n\n@Transactional\npublic void save() {\n}");
+        findsNothing("commented out Transactional", rule, file,
+                "@PostConstruct\n// @Transactional\npublic void loadDefaults() {");
+        findsNothing("block commented out PostConstruct", rule, file,
+                "/*\n@PostConstruct\n*/\n@Transactional\npublic void loadDefaults() {");
+        findsNothing("different annotation prefix", rule, file,
+                "@PostConstruct\n@TransactionalEventListener\npublic void loadDefaults() {");
+        findsNothing("annotations inside string literal", rule, file,
+                "String s = \"@PostConstruct @Transactional\";");
+        findsNothing("annotations inside text block", rule, file,
+                "String documentation = \"\"\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";");
+        finds("real annotations after text block", rule, file,
+                "String documentation = \"\"\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";\n@PostConstruct\n@Transactional\npublic void realInit() {", 7);
+        findsNothing("escaped closing quotes inside text block", rule, file,
+                "String documentation = \"\"\"\n    \\\"\\\"\\\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";");
+        finds("comment opener inside text block does not hide real bug", rule, file,
+                "String example = \"\"\"\n    /* not a comment\n    \"\"\";\n@PostConstruct\n@Transactional\npublic void realInit() {", 5);
+        findsNothing("trailing comment mentioning Transactional", rule, file,
+                "@PostConstruct // not @Transactional\npublic void loadDefaults() {");
+        findsNothing("class-level Transactional with PostConstruct method", rule, file,
+                "@Transactional\npublic class StartupLoader {\n    @PostConstruct\n    public void loadDefaults() {\n    }\n}");
+        same("reports only once per method", 1,
+                rule.run(file, List.of("@PostConstruct", "@Transactional", "public void loadDefaults() {")).size());
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/StartupLoaderTest.java"));
+        same("skips non-java files", false, rule.checks("src/main/resources/application.properties"));
     }
 
 }
