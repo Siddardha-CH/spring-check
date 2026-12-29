@@ -2022,6 +2022,14 @@ public class Tests {
                 "@PostConstruct\n@TransactionalEventListener\npublic void loadDefaults() {");
         findsNothing("annotations inside string literal", rule, file,
                 "String s = \"@PostConstruct @Transactional\";");
+        findsNothing("annotations inside text block", rule, file,
+                "String documentation = \"\"\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";");
+        finds("real annotations after text block", rule, file,
+                "String documentation = \"\"\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";\n@PostConstruct\n@Transactional\npublic void realInit() {", 7);
+        findsNothing("escaped closing quotes inside text block", rule, file,
+                "String documentation = \"\"\"\n    \\\"\\\"\\\"\n    @PostConstruct\n    @Transactional\n    public void example() {}\n    \"\"\";");
+        finds("comment opener inside text block does not hide real bug", rule, file,
+                "String example = \"\"\"\n    /* not a comment\n    \"\"\";\n@PostConstruct\n@Transactional\npublic void realInit() {", 5);
         findsNothing("trailing comment mentioning Transactional", rule, file,
                 "@PostConstruct // not @Transactional\npublic void loadDefaults() {");
         findsNothing("class-level Transactional with PostConstruct method", rule, file,

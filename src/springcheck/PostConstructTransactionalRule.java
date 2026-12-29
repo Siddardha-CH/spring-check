@@ -18,12 +18,13 @@ public class PostConstructTransactionalRule implements Rule {
     public List<Problem> run(String file, List<String> lines) {
         List<Problem> problems = new ArrayList<>();
         boolean[] inBlockComment = {false};
+        boolean[] inTextBlock = {false};
         boolean hasPostConstruct = false;
         int transactionalLine = -1;
         int parenDepth = 0;
 
         for (int i = 0; i < lines.size(); i++) {
-            String trimmed = stripComments(lines.get(i), inBlockComment).trim();
+            String trimmed = stripComments(lines.get(i), inBlockComment, inTextBlock).trim();
             if (trimmed.isEmpty()) {
                 continue;
             }
@@ -143,7 +144,7 @@ public class PostConstructTransactionalRule implements Rule {
         return depth;
     }
 
-    private static String stripComments(String line, boolean[] inBlockComment) {
+    private static String stripComments(String line, boolean[] inBlockComment, boolean[] inTextBlock) {
         StringBuilder out = new StringBuilder();
         boolean inString = false;
         boolean inChar = false;
@@ -160,6 +161,18 @@ public class PostConstructTransactionalRule implements Rule {
                 }
                 continue;
             }
+            if (inTextBlock[0]) {
+                if (ch == '\\') {
+                    i += 2;
+                } else if (line.startsWith("\"\"\"", i)) {
+                    inTextBlock[0] = false;
+                    out.append(' ');
+                    i += 3;
+                } else {
+                    i++;
+                }
+                continue;
+            }
             if ((inString || inChar) && ch == '\\') {
                 out.append(ch);
                 if (i + 1 < line.length()) {
@@ -168,7 +181,11 @@ public class PostConstructTransactionalRule implements Rule {
                 i += 2;
                 continue;
             }
-            if (!inChar && ch == '"') {
+            if (!inString && !inChar && line.startsWith("\"\"\"", i)) {
+                inTextBlock[0] = true;
+                out.append(' ');
+                i += 3;
+            } else if (!inChar && ch == '"') {
                 inString = !inString;
                 out.append(ch);
                 i++;
