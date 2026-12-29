@@ -28,6 +28,7 @@ public class Rules {
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
                 new CircularReferencesRule(),
+                new BeanOverridingRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
@@ -45,6 +46,7 @@ public class Rules {
                 new SecretInLogRule(),
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
+                new HeadersDisabledRule(),
                 new SwaggerInProdRule(),
                 new ProfileInProfileFileRule(),
                 new OptionalPrimitiveParamRule(),
@@ -53,7 +55,16 @@ public class Rules {
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
+                new WeakBcryptRule(),
                 new TlsChecksOffRule(),
-                new InsecureRandomRule());
+                new InsecureRandomRule(),
+                new InsecureSessionCookieRule(),
+                new CookieHttpOnlyOffRule(),
+                new CacheableVoidRule(),
+                new FormatInLogRule(),
+                new CachedThreadPoolRule(),
+                new QueryWithoutModifyingRule(),
+                new PlainHttpUrlRule(),
+                new NewThreadRule());
     }
 }

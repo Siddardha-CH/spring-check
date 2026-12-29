@@ -539,6 +539,29 @@ private User findUser(long id) { ... }
 public User findUser(long id) { ... }
 ```
 
+## headers-disabled
+
+Turns off Spring Security's default security
+headers, removing protections such as
+`X-Frame-Options` (clickjacking) and
+`X-Content-Type-Options`.
+
+**Before**
+
+```java
+http.headers().disable();
+```
+
+```java
+http.headers(headers -> headers.disable());
+```
+
+**After**
+
+```java
+http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
+```
+
 ## swagger-in-prod
 
 Swagger UI lists every endpoint and lets anyone try them. It is useful in development but should be off in a production profile.
@@ -714,6 +737,23 @@ This rule detects methods whose names start with `save`, `update`,
 The rule checks method names, not the actual database operations
 inside the method.
 
+## weak-bcrypt
+
+A BCrypt strength below 10 makes stolen password hashes faster to guess.
+
+Before:
+
+```java
+new BCryptPasswordEncoder(4);
+```
+
+After:
+
+```java
+new BCryptPasswordEncoder();
+```
+
+Use the default constructor (strength 10) or pass a strength of 10 or higher. `-1` also means "use the default" and is not reported.
 ## catch-throwable
 
 Catching `Throwable` also catches serious JVM errors such as
@@ -809,6 +849,28 @@ public class CustomerOrder {
 
 Choose any custom equality or string representation deliberately for the
 entity's identity and lifecycle; avoid traversing lazy associations.
+
+## bean-overriding
+
+When two beans have the same name, enabling bean definition overriding
+lets one definition silently replace the other. This can hide a configuration
+mistake. Remove the duplicate definition or give the beans distinct names.
+
+**Before**
+
+```properties
+spring.main.allow-bean-definition-overriding=true
+```
+
+**After**
+
+```properties
+spring.main.allow-bean-definition-overriding=false
+```
+
+You can also remove the setting because Spring Boot disables overriding
+by default. The rule checks single-line settings in `application*.properties`
+and `bootstrap*.properties` outside `src/test/`.
 
 ## debug-logging
 
@@ -1021,3 +1083,155 @@ String otp = String.valueOf(new Random().nextInt(999999));
 ```java
 String otp = String.valueOf(new SecureRandom().nextInt(999999));
 ```
+
+## insecure-session-cookie
+
+With `server.servlet.session.cookie.secure=false`, the browser sends the session cookie over plain `http://` too, where it can be read on the network.
+
+**Before**
+
+```properties
+server.servlet.session.cookie.secure=false
+```
+
+**After**
+
+```properties
+server.servlet.session.cookie.secure=true
+```
+
+The rule checks `.properties` settings files (`application*.properties` and `bootstrap*.properties`), not YAML.
+
+## cookie-http-only-off
+
+`server.servlet.session.cookie.http-only=false` lets JavaScript on the page read the session cookie. If the page has an XSS bug, an attacker can then steal the session.
+
+**Before**
+
+```properties
+server.servlet.session.cookie.http-only=false
+```
+
+**After**
+
+```properties
+server.servlet.session.cookie.http-only=true
+```
+
+Removing the setting also works, because `true` is the default.
+
+## plain-http-url
+
+`http://` URLs to external hosts send requests and responses without encryption, which can expose sensitive information to interception. Use `https://` instead.
+
+Only a string that starts with the URL is reported. Names of XML features, namespaces and schemas, and the `example` of an API docs annotation, are not, because nothing is requested from them.
+
+**Before**
+
+```java
+private static final String URL = "http://api.partner.io/v1";
+
+restTemplate.getForObject("http://payments.example.com/api", String.class);
+```
+
+**After**
+
+```java
+private static final String URL = "https://api.partner.io/v1";
+
+restTemplate.getForObject("https://payments.example.com/api", String.class);
+```
+
+## plain-text-passwords
+
+`NoOpPasswordEncoder` stores passwords in plain text, so anyone who reads the database learns every password. Hash passwords with `BCryptPasswordEncoder` instead.
+
+**Before**
+
+```java
+@Bean
+PasswordEncoder passwordEncoder() {
+    return NoOpPasswordEncoder.getInstance();
+}
+```
+
+**After**
+
+```java
+@Bean
+PasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder();
+}
+```
+
+## permit-all-paths
+
+`permitAll()` on `/**` lets everyone reach every endpoint without logging in. Require authentication, or narrow the pattern to the paths that are public.
+
+**Before**
+
+```java
+http.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/**").permitAll());
+```
+
+**After**
+
+```java
+http.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/login", "/public/**").permitAll()
+        .anyRequest().authenticated());
+```
+
+## open-actuator
+
+Exposing every Actuator web endpoint can reveal internal application information. List only the endpoints you need, such as `health,info`.
+
+**Before**
+
+```properties
+management.endpoints.web.exposure.include=*
+```
+
+**After**
+
+```properties
+management.endpoints.web.exposure.include=health,info
+```
+
+## weak-hash
+
+MD5 and SHA-1 are broken hash algorithms, so a hash made with them can be reversed or forged. Use SHA-256 or stronger, or BCrypt/Argon2 for passwords.
+
+**Before**
+
+```java
+MessageDigest digest = MessageDigest.getInstance("MD5");
+```
+
+**After**
+
+```java
+MessageDigest digest = MessageDigest.getInstance("SHA-256");
+```
+
+## new-thread
+
+`new Thread(...)` for every request has no upper limit, so many requests can use up the memory. Such a thread also does not take part in the shutdown of Spring, and an error in it is easy to miss.
+
+**Before**
+
+```java
+new Thread(() -> sendMail(user)).start();
+```
+
+**After**
+
+```java
+@Async
+public void sendMailAsync(User user) {
+    sendMail(user);
+}
+```
+
+Use `@Async` or a `ThreadPoolTaskExecutor`. A shutdown hook needs a `Thread`, so that one is not reported.
