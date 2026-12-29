@@ -58,30 +58,41 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         circularReferences();
+        beanOverriding();
         debugLogging();
         dataOnEntity();
         showSql();
         staticDateFormat();
         threadSleep();
+        cachedThreadPool();
         permitAllPaths();
         openActuator();
         systemExit();
         privateCacheable();
+        cacheableVoid();
         weakHash();
         insecureRandom();
         tlsChecksOff();
+        insecureSessionCookie();
         errorMessage();
         staticValue();
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        headersDisabled();
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
+        cookieHttpOnlyOff();
         csrfDisabled();
+        queryWithoutModifying();
         optionalField();
         readOnlyWrite();
+        weakBcrypt();
         enableWebMvc();
+        formatInLog();
+        plainHttpUrl();
+        frameOptionsDisabled();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -477,6 +488,18 @@ public class Tests {
         findsNothing("logger", rule, file, "log.info(\"saved\");");
     }
 
+    private static void formatInLog() {
+        Rule rule = new FormatInLogRule();
+        String file = "src/main/java/UserService.java";
+        finds("log info with String.format", rule, file, "log.info(String.format(\"Order %s saved\", id));", 1);
+        finds("logger debug with String.format", rule, file, "logger.debug(String.format(\"took %d ms\", ms));", 1);
+        findsNothing("placeholder log", rule, file, "log.info(\"Order {} saved\", id);");
+        findsNothing("standalone String.format", rule, file, "String text = String.format(\"Order %s saved\", id);");
+        findsNothing("commented log", rule, file, "// log.info(String.format(\"Order %s saved\", id));");
+        findsNothing("text in a string", rule, file, "String a = \"log.info(String.format(...))\";");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+    }
+
     private static void enableWebMvc() {
         Rule rule = new EnableWebMvcRule();
         String file = "src/main/java/WebConfig.java";
@@ -551,6 +574,26 @@ public class Tests {
         same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+
+    private static void cacheableVoid() {
+        Rule rule = new CacheableVoidRule();
+        String file = "src/main/java/UserService.java";
+        finds("cacheable on void", rule, file,
+                "@Cacheable(\"users\")\npublic void refresh(Long id) { }", 1);
+        finds("annotation between", rule, file,
+                "@Cacheable(\"users\")\n@Transactional\npublic void refresh(Long id) { }", 1);
+        finds("same line", rule, file,
+                "@Cacheable(\"users\") public void refresh(Long id) { }", 1);
+        findsNothing("cacheable returning a value", rule, file,
+                "@Cacheable(\"users\")\npublic User find(Long id) { return null; }");
+        findsNothing("cache evict on void", rule, file,
+                "@CacheEvict(\"users\")\npublic void remove(Long id) { }");
+        findsNothing("comment", rule, file,
+                "// @Cacheable(\"users\")\npublic void refresh(Long id) { }");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
         private static void openCors() {
         Rule rule = new OpenCorsRule();
         String file = "src/main/java/UserController.java";
@@ -973,7 +1016,7 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
+                "spring-check 0.5.0\nspring-check 0.5.0\nspring-check 0.5.0\n",
                 captured.toString().replace("\r\n", "\n"));
     }
 
@@ -1187,6 +1230,31 @@ public class Tests {
         same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
     }
 
+    private static void beanOverriding() {
+        Rule rule = new BeanOverridingRule();
+        String file = "src/main/resources/application.properties";
+        String key = "spring.main.allow-bean-definition-overriding";
+        finds("bean overriding enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("bean overriding with spaces", rule, file, "  " + key + " = TRUE ", 1);
+        finds("bean overriding with colon", rule, file, key + ": true", 1);
+        finds("bean overriding with whitespace separator", rule, file, key + "\ttrue", 1);
+        findsNothing("bean overriding disabled", rule, file, key + "=false");
+        findsNothing("bean overriding commented out", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("bean overriding similar keys", rule, file, "other." + key + "=true\n" + key + "-extra=true");
+        findsNothing("bean overriding invalid value", rule, file, key + "=truex");
+        findsNothing("bean overriding with trailing text", rule, file, key + "=true # example");
+        findsNothing("bean overriding in continued value", rule, file, "note=example\\\n" + key + "=true");
+        finds("bean overriding after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("bean overriding after comment", rule, file, "# example\\\n" + key + "=true", 2);
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile properties", true, rule.checks("config/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("bootstrap.properties"));
+        same("skips bean overriding in tests", false, rule.checks("src/test/resources/application.properties"));
+        same("skips other properties", false, rule.checks("config/other.properties"));
+        same("skips bean overriding in yaml", false, rule.checks("application.yaml"));
+        same("skips bean overriding in yml", false, rule.checks("bootstrap-dev.yml"));
+    }
+
     private static void healthDetails() {
         Rule rule = new HealthDetailsRule();
         String file = "src/main/resources/application.properties";
@@ -1207,6 +1275,28 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void cookieHttpOnlyOff() {
+        Rule rule = new CookieHttpOnlyOffRule();
+        String file = "src/main/resources/application.properties";
+        finds("http-only off", rule, file,
+                "server.servlet.session.cookie.http-only=false", 1);
+        finds("http-only off in nested yaml", rule, "application.yml",
+                "server:\n  servlet:\n    session:\n      cookie:\n        http-only: false", 5);
+        finds("http-only off on one yaml line", rule, "application-prod.yaml",
+                "server.servlet.session.cookie.http-only: \"false\" # todo", 1);
+        findsNothing("http-only on", rule, file,
+                "server.servlet.session.cookie.http-only=true");
+        findsNothing("secure off is a different setting", rule, file,
+                "server.servlet.session.cookie.secure=false");
+        findsNothing("http-only on in yaml", rule, "application.yml",
+                "        http-only: true");
+        findsNothing("commented http-only off", rule, file,
+                "# server.servlet.session.cookie.http-only=false");
+        same("cookie checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("cookie skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("cookie skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void debugLogging() {
@@ -1398,6 +1488,32 @@ public class Tests {
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
     }
 
+    private static void cachedThreadPool() {
+        Rule rule = new CachedThreadPoolRule();
+        String file = "src/main/java/PoolConfig.java";
+        finds("cached pool", rule, file,
+                "ExecutorService pool = Executors.newCachedThreadPool();", 1);
+        finds("cached pool with factory", rule, file,
+                "return Executors.newCachedThreadPool(factory);", 1);
+        finds("qualified cached pool", rule, file,
+                "java.util.concurrent.Executors.newCachedThreadPool();", 1);
+        finds("cached pool with whitespace", rule, file,
+                "Executors . newCachedThreadPool (factory);", 1);
+        findsNothing("fixed pool", rule, file, "Executors.newFixedThreadPool(10);");
+        findsNothing("commented cached pool", rule, file, "// Executors.newCachedThreadPool();");
+        findsNothing("block commented cached pool", rule, file,
+                "/*\nExecutors.newCachedThreadPool();\n*/");
+        finds("cached pool after block comment", rule, file,
+                "/*\nnote\n*/ Executors.newCachedThreadPool();", 3);
+        findsNothing("cached pool in string", rule, file,
+                "String sample = \"Executors.newCachedThreadPool();\";");
+        findsNothing("different class", rule, file, "MyExecutors.newCachedThreadPool();");
+        findsNothing("different method", rule, file, "Executors.newCachedThreadPoolHelper();");
+        same("checks application java", true, rule.checks(file));
+        same("skips test java", false, rule.checks("src/test/java/PoolConfigTest.java"));
+        same("skips properties", false, rule.checks("src/main/resources/application.properties"));
+    }
+
     private static void permitAllPaths() {
         Rule rule = new PermitAllPathsRule();
         String file = "src/main/java/SecurityConfig.java";
@@ -1511,6 +1627,33 @@ public class Tests {
                 "String note = \"TrustAllStrategy.INSTANCE\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
+    }
+
+    private static void insecureSessionCookie() {
+        Rule rule = new InsecureSessionCookieRule();
+        String file = "src/main/resources/application.properties";
+        finds("session cookie not secure", rule, file,
+                "server.servlet.session.cookie.secure=false", 1);
+        finds("spaces and uppercase FALSE", rule, file,
+                "server.servlet.session.cookie.secure = FALSE", 1);
+        finds("colon separator with trailing comment", rule, file,
+                "server.servlet.session.cookie.secure: false # local only", 1);
+        findsNothing("session cookie secure", rule, file,
+                "server.servlet.session.cookie.secure=true");
+        findsNothing("commented out", rule, file,
+                "# server.servlet.session.cookie.secure=false");
+        findsNothing("other cookie setting", rule, file,
+                "server.servlet.session.cookie.http-only=false");
+        findsNothing("not a boolean false", rule, file,
+                "server.servlet.session.cookie.secure=falsex");
+        same("checks application.properties", true, rule.checks(file));
+        same("checks application-prod.properties", true,
+                rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap.properties", true, rule.checks("bootstrap.properties"));
+        same("skips yaml for now", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false,
+                rule.checks("src/test/resources/application.properties"));
+        same("skips unrelated configuration", false, rule.checks("other.properties"));
     }
 
     private static void errorMessage() {
@@ -1636,6 +1779,25 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+  
+    private static void headersDisabled() {
+        Rule rule = new HeadersDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("headers disabled rule name", "headers-disabled", rule.name());
+        finds("headers disabled chained", rule, file, "http.headers().disable();", 1);
+        finds("headers disabled lambda", rule, file, "http.headers(headers -> headers.disable());", 1);
+        finds("headers disabled method reference", rule, file, "http.headers(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("headers frame options configured", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("frame options disabled lambda", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.disable()));");
+        findsNothing("frame options disabled chained", rule, file,
+                "http.headers().frameOptions().disable();");
+        findsNothing("commented out", rule, file, "// http.headers().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+       }
     private static void csrfDisabled() {
         Rule rule = new CsrfDisabledRule();
         String file = "src/main/java/SecurityConfig.java";
@@ -1720,4 +1882,131 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
         same("checks main java files", true, rule.checks(file));
     }
+
+    private static void queryWithoutModifying() {
+        Rule rule = new QueryWithoutModifyingRule();
+        String file = "src/main/java/UserRepository.java";
+        String jpaImport = "import org.springframework.data.jpa.repository.Query;\n";
+
+        finds("delete query without modifying", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\nint deleteInactive();", 2);
+        finds("update query without modifying", rule, file,
+                jpaImport + "@Query(\"UPDATE User u SET u.active = false\")\nint deactivate();", 2);
+        finds("insert native query without modifying", rule, file,
+                jpaImport + "@Query(value = \"insert into audit_log(msg) values (:msg)\", nativeQuery = true)\nvoid log(String msg);", 2);
+        finds("query on next line", rule, file,
+                jpaImport + "@Query(\n    \"delete from User u where u.active = false\"\n)\nint deleteInactive();", 2);
+        finds("text block query", rule, file,
+                jpaImport + "@Query(\"\"\"\n    DELETE FROM User u\n    WHERE u.active = false\n    \"\"\")\nint deleteInactive();", 2);
+        finds("concatenated query string", rule, file,
+                jpaImport + "@Query(\"delete from User u \" + \"where u.active = false\")\nint deleteInactive();", 2);
+        finds("update setting field named value", rule, file,
+                jpaImport + "@Query(\"update Setting s set s.value = :v\")\nint updateValue(String v);", 2);
+        finds("modifying on previous method before same-line semicolon", rule, file,
+                jpaImport + "@Modifying @Query(\"delete from A a\")\nint first(); @Query(\"delete from B b\")\nint second();", 3);
+
+        findsNothing("modifying above query", rule, file,
+                jpaImport + "@Modifying\n@Query(\"delete from User u where u.active = false\")\nint deleteInactive();");
+        findsNothing("modifying below query", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\n@Modifying\nint deleteInactive();");
+        findsNothing("modifying with options", rule, file,
+                jpaImport + "@Modifying(clearAutomatically = true)\n@Query(\"update User u set u.active = false\")\nint deactivate();");
+        findsNothing("select query", rule, file,
+                jpaImport + "@Query(\"select u from User u where u.active = true\")\nList<User> findActive();");
+        findsNothing("select with updatedAt field", rule, file,
+                jpaImport + "@Query(\"select u.updatedAt from User u\")\nList<Instant> findDates();");
+        findsNothing("native delete with RETURNING", rule, file,
+                jpaImport + "@Query(value = \"DELETE FROM tokens WHERE id = :id RETURNING *\", nativeQuery = true)\nToken deleteAndReturn(Long id);");
+        findsNothing("non-JPA R2DBC repository", rule, file,
+                "import org.springframework.data.r2dbc.repository.Query;\n@Query(\"delete from users\")\nMono<Void> deleteAll();");
+        findsNothing("commented out query", rule, file,
+                jpaImport + "// @Query(\"delete from User u\")\nint deleteInactive();");
+        same("skips test java files", false, rule.checks("src/test/java/UserRepositoryTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
+
+    private static void frameOptionsDisabled() {
+        Rule rule = new FrameOptionsDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("lambda disable", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.disable()));", 1);
+        finds("method reference disable", rule, file,
+                "http.headers(headers -> headers.frameOptions(FrameOptionsConfig::disable));", 1);
+        finds("chained disable", rule, file,
+                "http.headers().frameOptions().disable();", 1);
+        findsNothing("lambda sameOrigin", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("chained sameOrigin", rule, file,
+                "http.headers().frameOptions().sameOrigin();");
+        findsNothing("comment", rule, file,
+                "// http.headers().frameOptions().disable();");
+        findsNothing("text in a string", rule, file,
+                "String sample = \"frameOptions().disable()\";");
+        same("checks main code", true, rule.checks(file));
+        same("skips test code", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
+    private static void plainHttpUrl() {
+        Rule rule = new PlainHttpUrlRule();
+        String file = "src/main/java/PaymentService.java";
+        // External HTTP URLs
+        finds("external payment URL", rule, file, "String url = \"http://payments.example.com/api\";", 1);
+        finds("external partner URL", rule, file, "String url = \"http://api.partner.io/v1\";", 1);
+        // HTTPS should not be detected
+        findsNothing("HTTPS URL", rule, file, "String url = \"https://payments.example.com/api\";");
+        // Local addresses should not be detected
+        findsNothing("localhost", rule, file, "String url = \"http://localhost:8080\";");
+        findsNothing("loopback", rule, file, "String url = \"http://127.0.0.1:9000\";");
+        findsNothing("zero address", rule, file, "String url = \"http://0.0.0.0\";");
+        // Comments should not be detected
+        findsNothing("single line comment", rule, file, "// String url = \"http://old.example.com\";");
+        findsNothing("block comment", rule, file, "/* String url = \"http://old.example.com\"; */");
+        // XML namespaces and schemas should not be detected
+        findsNothing("W3C schema", rule, file, "String schema = \"http://www.w3.org/2001/XMLSchema\";");
+        findsNothing("XML SAX feature", rule, file, "String feature = \"http://xml.org/sax/features/external-general-entities\";");
+        findsNothing("SOAP schema", rule, file, "String schema = \"http://schemas.xmlsoap.org/example\";");
+        // File selection
+        same("checks Java files", true, rule.checks("src/main/java/PaymentService.java"));
+        same("skips non-Java files", false, rule.checks("src/main/resources/application.properties"));
+        same("skips test files", false, rule.checks("src/test/java/PaymentServiceTest.java"));
+        same("multiple URLs in one string", 2, rule.run(file, List.of("String urls = \"http://one.example.com http://two.example.com\";")).size());
+        finds("URL in Java text block", rule, file, "String url = \"\"\"\nhttp://payments.example.com\n\"\"\";", 2);
+        findsNothing("multiline block comment", rule, file, "/*\nhttp://old.example.com\n*/");
+        findsNothing("XML namespace with uppercase host", rule, file, "String schema = \"http://WWW.W3.ORG/2001/XMLSchema\";");
+        // Dynamic hosts should be ignored
+        findsNothing("formatted host", rule, file, "String url = String.format(\"http://%s:%d\", host, port);");
+        findsNothing("variable host", rule, file, "String url = \"http://${host}/api\";");
+        // IPv6 loopback and local service names should be ignored
+        findsNothing("IPv6 loopback", rule, file, "String url = \"http://[::1]:8080\";");
+        findsNothing("local service name", rule, file, "String url = \"http://user-service/api\";");
+        // Names that look like a URL are never requested
+        findsNothing("Xerces feature", rule, file, "factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);");
+        findsNothing("namespace that ends with a hash", rule, file, "String ns = \"http://spdx.org/rdf/terms#\";");
+        findsNothing("namespace path", rule, file, "uris.put(\"dbchangelog\", \"http://www.liquibase.org/xml/ns/dbchangelog\");");
+        findsNothing("DTD", rule, file, "setOutputProperty(DOCTYPE_SYSTEM, \"http://example.org/dwr20.dtd\");");
+        findsNothing("schemas host", rule, file, "String ns = \"http://schemas.openxmlformats.org/package/2006\";");
+        findsNothing("URL inside a text", rule, file, "String license = \"obtain one at http://mozilla.org/MPL/2.0/.\";");
+        findsNothing("example for the API docs", rule, file, "@Schema(description = \"Package url\", example = \"http://example.org/fw/1\")");
+        finds("URL after an example", rule, file, "@Schema(example = \"http://example.org\")\nString url = \"http://api.partner.io\";", 2);
+        finds("path that only starts like a name", rule, file, "String url = \"http://api.partner.io/xmlexport\";", 1);
+    }
+
+    private static void weakBcrypt() {
+        Rule rule = new WeakBcryptRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("weak bcrypt rule name", "weak-bcrypt", rule.name());
+        finds("strength 4", rule, file, "new BCryptPasswordEncoder(4);", 1);
+        finds("version and strength 8", rule, file, "new BCryptPasswordEncoder(BCryptVersion.$2B, 8);", 1);
+        finds("strength 9", rule, file, "new BCryptPasswordEncoder(9);", 1);
+        findsNothing("default constructor", rule, file, "new BCryptPasswordEncoder();");
+        findsNothing("strength 10", rule, file, "new BCryptPasswordEncoder(10);");
+        findsNothing("strength 12", rule, file, "new BCryptPasswordEncoder(12);");
+        findsNothing("variable strength", rule, file, "new BCryptPasswordEncoder(strength);");
+        findsNothing("default sentinel -1", rule, file, "new BCryptPasswordEncoder(-1);");
+        findsNothing("commented out", rule, file, "// new BCryptPasswordEncoder(4);");
+        findsNothing("in a string", rule, file, "String s = \"new BCryptPasswordEncoder(4);\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
 }
