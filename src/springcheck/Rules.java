@@ -55,6 +55,7 @@ public class Rules {
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
                 new TlsChecksOffRule(),
-                new InsecureRandomRule());
+                new InsecureRandomRule(),
+                new ShutdownEndpointRule());
     }
 }
