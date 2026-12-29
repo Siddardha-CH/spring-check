@@ -35,7 +35,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`h2-console`](docs/rules.md#h2-console) | `spring.h2.console.enabled=true`, which serves a web page that can run any SQL on the database |
 | [`actuator-show-values`](docs/rules.md#actuator-show-values) | Actuator `env` or `configprops` set to show the values of secrets to everyone |
 | [`open-in-view`](docs/rules.md#open-in-view) | `spring.jpa.open-in-view=true`, which keeps a database connection open for the whole web request |
-| `circular-references` | `spring.main.allow-circular-references=true`, which can hide bean dependency cycles; checks single-line properties and ordinary unquoted nested/dotted YAML keys, not a full YAML parser |
+| [`circular-references`](docs/rules.md#circular-references) | `spring.main.allow-circular-references=true`, which can hide bean dependency cycles; checks single-line properties and ordinary unquoted nested/dotted YAML keys, not a full YAML parser |
 | [`bean-overriding`](docs/rules.md#bean-overriding) | `spring.main.allow-bean-definition-overriding=true` in `.properties` files, which can hide duplicate bean names |
 | [`database-without-ssl`](docs/rules.md#database-without-ssl) | A database URL with SSL turned off (`ssl=false` or `sslmode=disable`), so traffic to the database is not encrypted |
 | `debug-logging` | `logging.level.root=DEBUG` or `TRACE`, which floods the logs in production |
@@ -55,7 +55,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`headers-disabled`](docs/rules.md#headers-disabled) | `http.headers().disable()` or `http.headers(headers -> headers.disable())`, which turns off Spring Security's default security headers such as `X-Frame-Options` and `X-Content-Type-Options` |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
-| `profile-in-profile-file` | `spring.profiles.active` in a profile-specific configuration file, which prevents Spring Boot from starting |
+| [`profile-in-profile-file`](docs/rules.md#profile-in-profile-file) | `spring.profiles.active` in a profile-specific configuration file, which prevents Spring Boot from starting |
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
 | [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 | [`csrf-disabled`](docs/rules.md#csrf-disabled) | CSRF protection turned off with `csrf().disable()`, so another site can make a logged-in user's browser send requests |
@@ -64,13 +64,13 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 | [`weak-bcrypt`](docs/rules.md#weak-bcrypt) | `new BCryptPasswordEncoder(...)` with a strength below 10 (excluding `-1`, which uses the default). |
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
-| `cacheable-void` | `@Cacheable` on a `void` method, which has no result to cache, so Spring stores `null` and skips the method for the same arguments |
+| [`cacheable-void`](docs/rules.md#cacheable-void) | `@Cacheable` on a `void` method, which has no result to cache, so Spring stores `null` and skips the method for the same arguments |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
 | [`insecure-session-cookie`](docs/rules.md#insecure-session-cookie) | `server.servlet.session.cookie.secure=false`, so the browser also sends the session cookie over plain http |
 | [`cookie-http-only-off`](docs/rules.md#cookie-http-only-off) | `server.servlet.session.cookie.http-only=false`, which lets JavaScript read the session cookie |
-| `format-in-log` | `String.format(...)` inside a log call, which formats the message by hand even when that log level is off; use the logger's `{}` placeholders instead |
-| `cached-thread-pool` | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |
-| `query-without-modifying` | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |
+| [`format-in-log`](docs/rules.md#format-in-log) | `String.format(...)` inside a log call, which formats the message by hand even when that log level is off; use the logger's `{}` placeholders instead |
+| [`cached-thread-pool`](docs/rules.md#cached-thread-pool) | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |
+| [`query-without-modifying`](docs/rules.md#query-without-modifying) | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |
 | `plain-http-url` | Detects external HTTP URLs in Java string literals. |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.

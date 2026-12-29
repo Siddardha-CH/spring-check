@@ -1214,3 +1214,145 @@ MessageDigest digest = MessageDigest.getInstance("MD5");
 ```java
 MessageDigest digest = MessageDigest.getInstance("SHA-256");
 ```
+
+## circular-references
+
+Setting `spring.main.allow-circular-references=true` lets beans that depend on each other start anyway, which hides a design problem instead of fixing it. Remove the property and break the cycle: move the shared logic into a third bean that both can use, so the dependency only points one way.
+
+**Before**
+
+```java
+@Service
+class OrderService {
+    OrderService(PaymentService payments) { }
+}
+
+@Service
+class PaymentService {
+    PaymentService(OrderService orders) { }
+}
+```
+
+**After**
+
+```java
+@Service
+class OrderService {
+    OrderService(PaymentService payments) { }
+}
+
+@Service
+class PaymentService {
+    PaymentService(OrderLookup orders) { }
+}
+
+@Service
+class OrderLookup {
+    // Shared read logic both services can depend on.
+}
+```
+
+If you cannot restructure yet, injecting one side with `@Lazy` is a smaller stopgap than allowing cycles everywhere.
+
+## profile-in-profile-file
+
+A profile-specific file such as `application-dev.properties` is only loaded when that profile is already active, so setting `spring.profiles.active` inside it is invalid and can prevent Spring Boot from starting. Remove the line and activate the profile from outside the file.
+
+**Before**
+
+```properties
+# application-dev.properties
+spring.profiles.active=dev
+```
+
+**After**
+
+```bash
+java -jar app.jar --spring.profiles.active=dev
+```
+
+You can also set the `SPRING_PROFILES_ACTIVE` environment variable, or put `spring.profiles.active=dev` in the main `application.properties`.
+
+## cacheable-void
+
+`@Cacheable` stores the return value of a method. A `void` method returns nothing, so there is nothing to cache and the annotation does nothing. Return the value you want cached.
+
+**Before**
+
+```java
+@Cacheable("prices")
+public void loadPrice(Long id) {
+    // Fetches the price but returns nothing to cache.
+}
+```
+
+**After**
+
+```java
+@Cacheable("prices")
+public BigDecimal loadPrice(Long id) {
+    return priceRepository.findPriceById(id);
+}
+```
+
+If the method changes data instead, `@CacheEvict` or `@CachePut` is usually the annotation you want.
+
+## format-in-log
+
+`String.format` builds the whole message even when that log level is turned off. Use SLF4J `{}` placeholders instead, so the message is only built when it will actually be logged.
+
+**Before**
+
+```java
+log.debug(String.format("User %s loaded %d orders", userId, count));
+```
+
+**After**
+
+```java
+log.debug("User {} loaded {} orders", userId, count);
+```
+
+String concatenation in a log call, such as `"User " + userId`, has the same problem.
+
+## cached-thread-pool
+
+`Executors.newCachedThreadPool()` creates a new thread whenever all existing threads are busy, with no upper limit. Under load that can create thousands of threads and run the JVM out of memory. Use a bounded pool instead.
+
+**Before**
+
+```java
+ExecutorService executor = Executors.newCachedThreadPool();
+```
+
+**After**
+
+```java
+ExecutorService executor = new ThreadPoolExecutor(
+        10, 20, 60L, TimeUnit.SECONDS,
+        new LinkedBlockingQueue<>(100));
+```
+
+Pick the pool and queue sizes for your workload, and decide what should happen when the queue is full instead of letting threads grow without limit.
+
+## query-without-modifying
+
+A `@Query` that updates or deletes data needs `@Modifying`, otherwise Spring Data treats it as a read query and it fails at runtime. Add `@Modifying`, and run it inside a transaction.
+
+**Before**
+
+```java
+@Query("UPDATE User u SET u.active = false WHERE u.id = :id")
+void deactivate(@Param("id") Long id);
+```
+
+**After**
+
+```java
+@Modifying
+@Transactional
+@Query("UPDATE User u SET u.active = false WHERE u.id = :id")
+int deactivate(@Param("id") Long id);
+```
+
+Returning `int` tells you how many rows were changed. Add `clearAutomatically = true` to `@Modifying` if already-loaded entities in the persistence context would otherwise be stale.
