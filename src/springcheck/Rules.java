@@ -64,6 +64,7 @@ public class Rules {
                 new FormatInLogRule(),
                 new CachedThreadPoolRule(),
                 new QueryWithoutModifyingRule(),
-                new PlainHttpUrlRule());
+                new PlainHttpUrlRule(),
+                new PostConstructTransactionalRule());
     }
 }
