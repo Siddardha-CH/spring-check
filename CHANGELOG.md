@@ -6,12 +6,33 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ### Added
 
+- `money-as-double`: a `double` or `float` money field in an `@Entity` (#200 by @kekee0724).
+
+## [0.5.0] - 2026-12-29
+
+### Added
+
 - `optional-field`: `Optional` used as a field or a method parameter (#144 by @rajumuke-dev).
 - `final-transactional`: `@Transactional` on a `final` method, which Spring ignores (#145 by @gautam-parmar-ai).
 - `readonly-write`: a method with `@Transactional(readOnly = true)` that seems to write (#151 by @Anas-Sd).
 - `enable-web-mvc`: `@EnableWebMvc`, which turns off the MVC settings of Spring Boot (#166 by @THEclaudi1).
-- `insecure-random`: `java.util.Random` used for a token, OTP or password (#113).
-- `tls-checks-off`: TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy` (#155).
+- `insecure-random`: `java.util.Random` used for a token, OTP or password (#113, #178 by @kekee0724).
+- `tls-checks-off`: TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy` (#155, #177 by @kekee0724).
+- `insecure-session-cookie`: `server.servlet.session.cookie.secure=false` in a `.properties` file (#112, #195 by @kekee0724).
+- `cookie-http-only-off`: `server.servlet.session.cookie.http-only=false` (#194 by @sarthakshetty94).
+- `headers-disabled`: the default security headers of Spring Security turned off (#130 by @satya1211-gif).
+- `weak-bcrypt`: `BCryptPasswordEncoder` with a strength below 10 (#163 by @satya1211-gif).
+- `plain-http-url`: an `http://` address of another host in Java code (#180 by @iambalmukund).
+- `query-without-modifying`: a `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying` (#181 by @jayesh-pandharkar).
+- `cacheable-void`: `@Cacheable` on a `void` method (#193 by @Althafhussainvpz).
+- `cached-thread-pool`: `Executors.newCachedThreadPool()`, which has no upper limit (#189 by @chiragdhunna).
+- `format-in-log`: `String.format(...)` inside a log call (#190 by @akshansh578-AK).
+- `bean-overriding`: `spring.main.allow-bean-definition-overriding=true` (#192 by @Hecoder1).
+- `circular-references`: `spring.main.allow-circular-references=true` (#171 by @THEclaudi1).
+- `profile-in-profile-file`: `spring.profiles.active` in a profile file, which stops Spring Boot from starting (#173 by @shivam6392).
+- `--changed-since <ref>`, and the `changed-since` input of the Action, check only the files that changed (#179 by @TanishqPratapSingh01).
+- `error-message` and `error-stacktrace` also know the `spring.web.error` names of Spring Boot 4 (#174 by @AnushkJain2201).
+- `unlimited-upload` also reads YAML files (#170 by @maxlongartist).
 
 ### Fixed
 
@@ -103,7 +124,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 First release, with the `hardcoded-secret`, `field-injection`, `private-transactional`, `system-out` and `empty-catch` rules, and a GitHub Action.
 
-[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.2.0...v0.3.0
