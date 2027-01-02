@@ -24,7 +24,8 @@ public class Tests {
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
-        systemOut();       
+        systemOut();
+        securityDebug();
         databaseWithoutSsl();
         swaggerInProd();
         profileInProfileFile();
@@ -485,6 +486,21 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void securityDebug() {
+        Rule rule = new SecurityDebugRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("debug on", rule, file, "@EnableWebSecurity(debug = true)", 1);
+        finds("debug on without spaces", rule, file, "@EnableWebSecurity(debug=true)", 1);
+        findsNothing("no debug setting", rule, file, "@EnableWebSecurity");
+        findsNothing("debug off", rule, file, "@EnableWebSecurity(debug = false)");
+        findsNothing("commented debug", rule, file, "// @EnableWebSecurity(debug = true)");
+        findsNothing("block comment", rule, file, "/*\n * @EnableWebSecurity(debug = true)\n */");
+        findsNothing("text in a string", rule, file,
+                "String example = \"@EnableWebSecurity(debug = true)\";");
+        same("skips test code", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+        same("checks main code", true, rule.checks(file));
     }
 
     private static void formatInLog() {
