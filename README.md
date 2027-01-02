@@ -72,6 +72,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `cached-thread-pool` | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |
 | `query-without-modifying` | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |
 | `plain-http-url` | Detects external HTTP URLs in Java string literals. |
+| `security-debug` | `@EnableWebSecurity(debug = true)`, which logs every request with its headers and session details |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
