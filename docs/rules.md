@@ -914,6 +914,27 @@ spring.jpa.show-sql=false
 The rule checks both `.properties` and `.yml` or `.yaml` settings, including
 profile-specific application files.
 
+## devtools-remote
+
+Setting `spring.devtools.remote.secret` turns on remote DevTools, which lets
+anyone with the secret push code into the running application. It is meant for
+development only, so remove it before deploying.
+
+**Before**
+
+```properties
+spring.devtools.remote.secret=mysecret
+```
+
+**After**
+
+```properties
+# no spring.devtools.remote.secret setting
+```
+
+The rule checks `.properties` settings files, including profile-specific
+application files. YAML files are not checked yet.
+
 ## static-date-format
 
 `SimpleDateFormat` is not thread-safe. A static one is shared by every request, which can produce wrong dates under load.

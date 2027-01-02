@@ -33,6 +33,7 @@ public class Rules {
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
                 new ShowSqlRule(),
+                new DevtoolsRemoteRule(),
                 new StaticDateFormatRule(),
                 new ThreadSleepRule(),
                 new PermitAllPathsRule(),

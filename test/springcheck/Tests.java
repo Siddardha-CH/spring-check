@@ -62,6 +62,7 @@ public class Tests {
         debugLogging();
         dataOnEntity();
         showSql();
+        devtoolsRemote();
         staticDateFormat();
         threadSleep();
         cachedThreadPool();
@@ -164,6 +165,23 @@ public class Tests {
         same("checks profile properties", true, rule.checks("src/main/resources/application-prod.properties"));
         same("checks bootstrap yaml", true, rule.checks("bootstrap.yaml"));
         same("skips test show-sql settings", false, rule.checks("src/test/resources/application.yml"));
+        same("skips unrelated configuration", false, rule.checks("other.properties"));
+        same("skips java files", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void devtoolsRemote() {
+        Rule rule = new DevtoolsRemoteRule();
+        String file = "src/main/resources/application.properties";
+        finds("remote secret in properties", rule, file,
+                "server.port=8080\nspring.devtools.remote.secret=mysecret", 2);
+        finds("remote secret with spaces", rule, file, "spring.devtools.remote.secret = mysecret", 1);
+        findsNothing("restart setting", rule, file, "spring.devtools.restart.enabled=false");
+        findsNothing("commented remote secret", rule, file, "#spring.devtools.remote.secret=mysecret");
+        findsNothing("empty remote secret", rule, file, "spring.devtools.remote.secret=");
+        findsNothing("unrelated setting", rule, file, "app.devtools.remote.secret=mysecret");
+        same("checks profile properties", true, rule.checks("src/main/resources/application-prod.properties"));
+        same("skips yaml for now", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips unrelated configuration", false, rule.checks("other.properties"));
         same("skips java files", false, rule.checks("src/main/java/Application.java"));
     }
